@@ -21,6 +21,7 @@ import tempfile
 import unittest
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -175,6 +176,34 @@ class Addresses(Base):
         self.assertEqual(self.query(sites["Cardmarket, product page"]["url"])["idProduct"], "735301")
         self.assertIn("Cardmarket, search", sites)
 
+    def test_pricecharting_search_is_a_price_search(self):
+        entry = self.by_site(version="manga", grade="PSA 10", lang="jp")["PriceCharting"]
+        self.assertTrue(entry["url"].startswith("https://www.pricecharting.com/search-products?"))
+        query = self.query(entry["url"])
+        self.assertEqual(query, {"q": "OP05-119 one piece", "type": "prices"})
+        self.assertEqual(entry["kind"], "sold")
+
+    def test_yuyutei_points_to_the_japan_tool_only_for_a_code_it_reads(self):
+        modern = self.by_site(lang="jp")["Yuyu-tei (Japan, shop)"]
+        self.assertIn("the Japan tool (bounty-japan) already reads this shop", modern["how"])
+        self.assertTrue(modern["bring_back"].startswith("nothing: use bounty-japan"))
+        for code, era in (("C-A2", "vintage"), ("11", "vintage"), ("P-001", "vintage"),
+                          ("ZZ99-999", None)):
+            entry = self.by_site(code, lang="jp", era=era)["Yuyu-tei (Japan, shop)"]
+            self.assertEqual(entry["how"], links.YOU, code)
+            self.assertNotIn("bounty-japan", entry["how"] + entry["bring_back"], code)
+            self.assertEqual(entry["bring_back"],
+                             "price and stock of your exact version, if the shop lists it", code)
+
+    def test_the_codes_the_japan_tool_reads(self):
+        for code in ("OP05-119", "op05-119", "OP05119", "ST13-003", "EB01-006", "PRB01-001",
+                     "P-045", "P045", "OP05_119"):
+            self.assertTrue(links.japan_tool_reads(code), code)
+            self.assertTrue(links.japan_tool_reads(code, "modern"), code)
+            self.assertFalse(links.japan_tool_reads(code, "vintage"), code)
+        for code in ("C-A2", "11", "ZZ99-999", "OP05-119-P1", "P-1", ""):
+            self.assertFalse(links.japan_tool_reads(code), code)
+
     def test_where_each_site_applies(self):
         sites = self.by_site(lang="jp")
         self.assertEqual({s for s, e in sites.items() if e["cards"] == "any"},
@@ -237,6 +266,23 @@ class Certificates(Base):
         self.assertIn("THE SLAB: the grader's own record.", out)
         self.assertIn("https://www.cgccards.com/certlookup/", out)
         self.assertIn("ABCD1234", self.refused("card", "OP05-119", "--cert", "ABCD1234"))
+
+    def test_a_grader_without_a_number_is_said_in_one_line(self):
+        line = ("! --grader psa without --cert: no lookup page is listed. Read the certificate "
+                "number on the slab label and run again with --cert <number>.")
+        code, out, err = self.run_cli("card", "OP05-119", "--lang", "jp", "--grader", "psa")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.count(line), 1)
+        self.assertNotIn("THE SLAB", out)
+        data = self.run_json("card", "OP05-119", "--lang", "jp", "--grader", "Beckett")
+        self.assertIn(line.replace("psa", "bgs"), data["warnings"])
+        self.assertFalse(any(link["group"] == "grading" for link in data["links"]))
+        self.assertIn("psa, cgc and bgs", self.refused("card", "OP05-119", "--grader", "sgc"))
+        for argv in (("--cert", "12345678"), ("--cert", "12345678", "--grader", "psa"), ()):
+            out = self.run_cli("card", "OP05-119", "--lang", "jp", *argv)[1]
+            self.assertNotIn("without --cert", out, argv)
+        self.assertIn("https://www.psacard.com/cert/12345678",
+                      self.run_cli("card", "OP05-119", "--cert", "12345678")[1])
 
 
 class Codes(Base):
@@ -573,6 +619,20 @@ class Amounts(Base):
         self.assertEqual(links.money(D("0.125"), "EUR"), "0.13 EUR")
         self.assertEqual(links.money(D("1250000"), "KRW"), "1,250,000 KRW")
 
+    def test_the_median_of_an_even_number_of_sales_is_never_rounded(self):
+        self.assertEqual(links.exact_money(D("100.015"), "USD"), "100.015 USD")
+        self.assertEqual(links.exact_money(D("16000.5"), "JPY"), "16,000.5 JPY")
+        self.assertEqual(links.exact_money(D("145.00"), "USD"), "145.00 USD")
+        self.assertEqual(links.exact_money(D("16200"), "JPY"), "16,200 JPY")
+        today = dt.date(2026, 12, 21)
+        sales = [links.parse_sale(t) for t in ("2026-12-10:100.01", "2026-12-09:100.02", "2026-12-08:100.00",
+                                               "2026-12-07:100.03")]
+        result = links.compute_comps(sales, today)
+        self.assertEqual(result["median"], D("100.015"))
+        text = links.render_comps(result, "USD", today)
+        self.assertIn("median            100.015 USD", text)
+        self.assertIn("Use the median, 100.015 USD,", text)
+
 
 class Sales(Base):
     def test_a_sale_with_and_without_its_date(self):
@@ -882,6 +942,9 @@ class CommandLine(Base):
                 (["comps", "--currency", "USD", "--sale", "2026-12-22:100"], "dated after today"),
                 (["comps", "--currency", "USD", "--min-sales", "2"] + three, "cannot go under 3"),
                 (["comps", "--currency", "USD", "--min-sales", "x"] + three, "invalid int value"),
+                (["comps", "--currency", "USD", "--min-sales", "101"] + three, "100 at most"),
+                (["comps", "--currency", "USD", "--min-sales", "99999999999999999999"] + three,
+                 "--min-sales is 100 at most, not 99999999999999999999"),
                 (["comps", "--currency", "USD", "--window-days", "0"] + three, "1 to 365"),
                 (["comps", "--currency", "USD", "--window-days", "366"] + three, "1 to 365"),
                 (["comps", "--currency", "USD", "--today", "yesterday"] + three,
@@ -889,6 +952,23 @@ class CommandLine(Base):
                 (["comps", "--currency", "USD", "--sale", "2026-12-01:$100", "--sale",
                   "2026-12-02:€95"], "is written in EUR")):
             self.assertIn(words, self.refused(*argv), argv)
+
+    def test_min_sales_up_to_the_bound_is_accepted(self):
+        three = ["--sale", "2026-12-01:100", "--sale", "2026-12-02:100", "--sale", "2026-12-03:100"]
+        data = self.run_json("comps", "--currency", "USD", "--min-sales", "100", *three)
+        self.assertEqual((data["result"]["min_sales"], data["result"]["call"]), (100, "thin"))
+
+    def test_a_card_from_before_2022_with_all_sites(self):
+        data = self.run_json("card", "C-A2", "--lang", "jp", "--all-sites")
+        sites = {link["site"]: link for link in data["links"]}
+        self.assertEqual(len(sites), 13)
+        yuyutei = sites["Yuyu-tei (Japan, shop)"]
+        self.assertEqual(yuyutei["how"], links.YOU)
+        self.assertNotIn("bounty-japan", json.dumps(yuyutei))
+        out = self.run_cli("card", "C-A2", "--lang", "jp", "--all-sites")[1]
+        self.assertNotIn("already reads this shop", out)
+        modern = self.run_cli("card", "OP05-119", "--lang", "jp")[1]
+        self.assertIn("already reads this shop", modern)
 
     def test_the_date_of_today_can_be_given(self):
         sales = ["--sale", "2026-12-01:100", "--sale", "2026-12-02:100", "--sale", "2026-12-03:100"]
@@ -979,6 +1059,107 @@ class AsAProgram(unittest.TestCase):
         code, out, err = self.run_tool("card", "OP05-119", "--lang", "jp", **env)
         self.assertEqual(code, 0, err)
         self.assertIn("10 versions of OP05-119", out)
+
+    @unittest.skipUnless(REAL_INDEX.is_file(), "the card list of the skill is not in this checkout")
+    def test_without_a_home_folder_the_copy_next_to_the_script_is_read(self):
+        full = {key: value for key, value in os.environ.items()
+                if key not in ("USERPROFILE", "HOMEDRIVE", "HOMEPATH", "HOME", "BOUNTY_DATA_DIR")}
+        full["PYTHONIOENCODING"] = "cp1252"
+        done = subprocess.run([sys.executable, "-B", str(SCRIPT), "card", "OP05-119", "--json"],
+                              env=full, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace"))
+        data = json.loads(done.stdout.decode("utf-8"))
+        self.assertIsNone(data["card_list"]["problem"])
+        self.assertTrue(data["card_list"]["found"])
+
+    def test_no_bytecode_is_written_next_to_the_scripts(self):
+        folder = Path(tempfile.mkdtemp(prefix="bounty-links-pyc-"))
+        try:
+            scripts = folder / "bounty" / "scripts"
+            scripts.mkdir(parents=True)
+            for name in ("links.py", "cardid.py"):
+                shutil.copyfile(str(SCRIPTS / name), str(scripts / name))
+            full = {key: value for key, value in os.environ.items()
+                    if key not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX")}
+            full.update(BOUNTY_DATA_DIR=str(INDEX_DIR), PYTHONIOENCODING="utf-8")
+            done = subprocess.run([sys.executable, str(scripts / "links.py"), "card", "OP05-119"],
+                                  env=full, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  timeout=60)
+            self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace"))
+            self.assertIn(b"10 versions of OP05-119", done.stdout)
+            written = [str(p.relative_to(folder)) for p in folder.rglob("*")
+                       if p.name == "__pycache__" or p.suffix == ".pyc"]
+            self.assertEqual(written, [])
+        finally:
+            shutil.rmtree(str(folder), ignore_errors=True)
+
+
+class HomeFolder(unittest.TestCase):
+    """The card list is found without the home folder while the copy next to the script is
+    there; the home folder is asked for only after, and its absence is no failure."""
+
+    def setUp(self):
+        self._saved = os.environ.pop("BOUNTY_DATA_DIR", None)
+        self.folder = Path(tempfile.mkdtemp(prefix="bounty-links-home-"))
+        self.script = self.folder / "skill" / "bounty" / "scripts" / "links.py"
+        self.script.parent.mkdir(parents=True)
+        self.home = self.folder / "home"
+
+    def tearDown(self):
+        if self._saved is not None:
+            os.environ["BOUNTY_DATA_DIR"] = self._saved
+        shutil.rmtree(str(self.folder), ignore_errors=True)
+
+    def place(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}", encoding="utf-8")
+        return path
+
+    def test_home_folder_is_none_when_the_environment_has_none(self):
+        for error in (RuntimeError("Could not determine home directory."), KeyError("HOME"),
+                      OSError("no passwd entry")):
+            with mock.patch.object(links.Path, "home", side_effect=error):
+                self.assertIsNone(links.home_folder(), type(error).__name__)
+        with mock.patch.object(links.Path, "home", return_value=self.home):
+            self.assertEqual(links.home_folder(), self.home)
+
+    def test_the_copy_next_to_the_script_comes_first_and_home_is_not_asked(self):
+        beside = self.place(self.script.parent.parent / "data" / "cards-index.json")
+        with mock.patch.object(links, "home_folder", side_effect=AssertionError("home asked")):
+            self.assertEqual(links.index_file(self.script), beside)
+
+    def test_then_the_copy_in_the_home_cache(self):
+        cached = self.place(self.home / ".cache" / "bounty-skill" / "cards-index.json")
+        with mock.patch.object(links, "home_folder", return_value=self.home):
+            self.assertEqual(links.index_file(self.script), cached)
+        empty = self.folder / "empty-home"
+        with mock.patch.object(links, "home_folder", return_value=empty):
+            self.assertIsNone(links.index_file(self.script))       # cardid.py searches and says where
+
+    def test_no_home_and_no_copy_names_the_place_looked_at(self):
+        beside = self.script.parent.parent / "data" / "cards-index.json"
+        with mock.patch.object(links, "home_folder", return_value=None):
+            self.assertEqual(links.index_file(self.script), beside)
+        with mock.patch.object(links, "index_file", return_value=beside):
+            card = links.resolve("OP05-119")
+        self.assertIn("Card index not found", card["problem"])
+        self.assertEqual(card["code"], "OP05-119")
+
+    def test_the_data_folder_variable_is_left_to_cardid(self):
+        os.environ["BOUNTY_DATA_DIR"] = str(INDEX_DIR)
+        try:
+            with mock.patch.object(links, "home_folder", side_effect=AssertionError("home asked")):
+                self.assertIsNone(links.index_file(self.script))
+                self.assertEqual(links.resolve("OP05-119")["versions"], 10)
+        finally:
+            os.environ.pop("BOUNTY_DATA_DIR", None)
+
+    @unittest.skipUnless(REAL_INDEX.is_file(), "the card list of the skill is not in this checkout")
+    def test_a_missing_home_folder_does_not_hide_the_card_list(self):
+        with mock.patch.object(links.Path, "home", side_effect=KeyError("HOME")):
+            card = links.resolve("OP05-119")
+        self.assertIsNone(card["problem"])
+        self.assertTrue(card["cards"])
 
 
 @unittest.skipUnless(REAL_INDEX.is_file(), "the card list of the skill is not in this checkout")

@@ -21,9 +21,15 @@ Commands
 <code> is the code printed on the card, a version as cardid.py names it (op05-119-p1) or the
 address of its Bountypedia page. It is read the way cardid.py reads it, from the same card list.
 
-Exit codes: 0 done, 2 usage or bad input.
+Exit codes: 0 done, 2 usage or bad input. There is no network code: this tool needs none,
+so it works the same in a sandbox with no network.
 """
 from __future__ import print_function
+
+import sys
+
+# cardid.py is imported below: no __pycache__ folder may appear inside the installed skill.
+sys.dont_write_bytecode = True
 
 import argparse
 import datetime as dt
@@ -31,7 +37,6 @@ import importlib.util
 import json
 import os
 import re
-import sys
 import unicodedata
 from collections import namedtuple
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -120,6 +125,8 @@ OTHER_LANGUAGES = {"zh": "chinese", "cn": "chinese", "chinese": "chinese",
                    "french": "french", "th": "thai", "thai": "thai", "other": "other"}
 
 MIN_SALES_FLOOR = 3
+MIN_SALES_MAX = 100
+INDEX_NAME = "cards-index.json"
 WINDOW_DAYS_MAX = 365
 SPREAD_LIMIT = Decimal("60")
 
@@ -215,6 +222,38 @@ def today_date():
 _CARDID = []
 
 
+def home_folder():
+    """The home folder, or None where the environment defines none (a service, a container,
+    a user id with no entry). Asked for only when a path really needs it."""
+    try:
+        return Path.home()
+    except (RuntimeError, KeyError, OSError):
+        return None
+
+
+def _is_file(path):
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
+def index_file(here=None):
+    """The card list for cardid.py to read, found in the same order as cardid.py looks for it,
+    without asking for the home folder while the copy next to this script is there.
+    Returns a path, or None to let cardid.py search (and name the places it looked)."""
+    if os.environ.get("BOUNTY_DATA_DIR"):
+        return None                     # cardid.py reads that folder and only that one
+    beside = Path(here or __file__).resolve().parent.parent / "data" / INDEX_NAME
+    if _is_file(beside):
+        return beside
+    home = home_folder()
+    if home is None:
+        return beside                   # no home folder: the copy next to the script is the only place
+    cached = home / ".cache" / "bounty-skill" / INDEX_NAME
+    return cached if _is_file(cached) else None
+
+
 def cardid():
     """cardid.py, the identifier that sits next to this file. One reading of codes for both."""
     if not _CARDID:
@@ -267,7 +306,10 @@ def resolve(typed, page_lang="en", index=None):
     found = None
     try:
         tool = cardid()
-        found = tool.lookup_code(index or tool.load_index(), text, lang=page_lang)
+        if index is None:
+            where = index_file()
+            index = tool.load_index(str(where) if where else None)
+        found = tool.lookup_code(index, text, lang=page_lang)
     except Exception as error:      # list missing, unreadable or damaged; cardid.py missing
         card["problem"] = re.sub(r"\s+", " ", str(error)).strip() or type(error).__name__
     if found:
@@ -353,15 +395,20 @@ def search_words(code, focus=None, era=None, lang=None, version=None, grade=None
 # the links
 # --------------------------------------------------------------------------
 
+def grader_key(grader):
+    """psa, cgc or bgs for what was typed (an alias counts), or a one-line refusal."""
+    key = (grader or "psa").strip().lower()
+    key = GRADER_ALIASES.get(key, key)
+    if key not in GRADERS:
+        raise ToolError("Grader %r: this tool knows psa, cgc and bgs. For another grader run "
+                        "fakecheck.py slab (bounty-check)." % grader)
+    return key
+
+
 def cert_link(grader, cert):
     """The entry for the grader's own record of a slab. PSA has an address with the number in
     it. For the other graders the lookup page is given and the user types the number."""
-    key = (grader or "psa").strip().lower()
-    key = GRADER_ALIASES.get(key, key)
-    info = GRADERS.get(key)
-    if not info:
-        raise ToolError("Grader %r: this tool knows psa, cgc and bgs. For another grader run "
-                        "fakecheck.py slab (bounty-check)." % grader)
+    info = GRADERS[grader_key(grader)]
     number = re.sub(r"\s+", "", plain(str(cert)))
     if not re.match(r"^[A-Za-z0-9-]{4,20}$", number):
         raise ToolError("A certificate number is 4 to 20 letters and digits: %r" % cert)
@@ -383,13 +430,27 @@ def cert_link(grader, cert):
             "eras": "all"}
 
 
+# The codes the Japan tool (bounty-japan) reads the Yuyu-tei price of: the same forms japan.py
+# accepts. Any other code (a card from before 2022, a code the list does not hold) it refuses.
+JAPAN_TOOL_CODE = re.compile(r"^(?:(?:OP|ST|EB|PRB)-?[0-9]{2}-?[0-9]{3}|P-?[0-9]{3})$")
+
+
+def japan_tool_reads(code, era=None):
+    """True when bounty-japan reads the Yuyu-tei price of this code."""
+    if era == "vintage":
+        return False
+    shape = unicodedata.normalize("NFKC", code or "").strip().upper()
+    return bool(JAPAN_TOOL_CODE.match(re.sub(r"[\s_]+", "", shape)))
+
+
 def build_links(code, name=None, version=None, grade=None, lang=None, cert=None,
-                grader="psa", tcgplayer_url=None, cardmarket_id=None, words=None):
+                grader="psa", tcgplayer_url=None, cardmarket_id=None, words=None, era=None):
     """The list of pages to open for one card. Each entry says what the page shows (sold,
     asking, certificate), who opens it, what to bring back, which cards trade there ("cards":
     jp for Japanese marketplaces, en for English-only catalogues, both for the sites that list
     Japanese and English cards, any for eBay, where a card in any language is sold) and which
-    eras it lists ("eras": modern for the catalogues of the card game, all for marketplaces)."""
+    eras it lists ("eras": modern for the catalogues of the card game, all for marketplaces).
+    era: 'vintage' for a card from before 2022, which the Japan tool does not read."""
     lang = (lang or "").lower()
     western, japanese = words or search_words(code, lang=lang, version=version, grade=grade,
                                               name=name)
@@ -453,10 +514,15 @@ def build_links(code, name=None, version=None, grade=None, lang=None, cert=None,
     add("asking", "Cardmarket, search", "every Cardmarket product with this number", "asking",
         url_with("https://www.cardmarket.com/en/OnePiece/Products/Search", [("searchString", code)]),
         YOU, "pick your expansion and version, then the lowest offers and the trend", STANDARD)
+    if japan_tool_reads(code, era):
+        yuyutei_how = "optional: the Japan tool (bounty-japan) already reads this shop for you"
+        yuyutei_back = "nothing: use bounty-japan for the shop price and the buy-list price"
+    else:                               # bounty-japan refuses this code: the user reads the shop
+        yuyutei_how = YOU
+        yuyutei_back = "price and stock of your exact version, if the shop lists it"
     add("asking", "Yuyu-tei (Japan, shop)", "shop asking price and stock", "asking",
         url_with("https://yuyu-tei.jp/sell/opc/s/search", [("search_word", code)]),
-        "optional: the Japan tool (bounty-japan) already reads this shop for you",
-        "nothing: use bounty-japan for the shop price and the buy-list price", CHECKED, "jp")
+        yuyutei_how, yuyutei_back, CHECKED, "jp")
     add("asking", "Cardrush (Japan, shop)", "shop asking price and exact stock count", "asking",
         url_with("https://www.cardrush-op.jp/product-list", [("keyword", code)]),
         YOU, "price and stock of your exact version", CHECKED, "jp")
@@ -895,8 +961,17 @@ def money(value, currency):
     return "%s %s" % ("{:,}".format(value.quantize(quant, rounding=ROUND_HALF_UP)), currency.upper())
 
 
+def exact_money(value, currency):
+    """Like money(), but never rounds: the median of an even number of sales (100.015 USD) or a
+    sale typed with more digits keeps every digit. Nothing is rounded away."""
+    quant = Decimal("1") if currency.upper() in NO_DECIMALS else Decimal("0.01")
+    if value == value.quantize(quant):
+        return money(value, currency)
+    return "%s %s" % (format(value.normalize(), ",f"), currency.upper())
+
+
 def render_comps(result, currency, today):
-    low, high = money(result["low"], currency), money(result["high"], currency)
+    low, high = exact_money(result["low"], currency), exact_money(result["high"], currency)
     lines = ["SOLD PRICES YOU SUPPLIED (user-supplied, %s, read on %s)" % (currency.upper(), today)]
     lines.append("  sales counted     %d (%d in the last %d days)"
                  % (result["count"], result["count_recent"], result["window_days"]))
@@ -907,7 +982,7 @@ def render_comps(result, currency, today):
     elif result["oldest"]:
         lines.append("  dates             %s to %s" % (result["oldest"], result["newest"]))
     if result["call"] == "usable":
-        lines.append("  median            %s" % money(result["median"], currency))
+        lines.append("  median            %s" % exact_money(result["median"], currency))
     lines.append("  lowest, highest   %s, %s" % (low, high))
     for note in result["notes"]:
         lines.append("  note: %s" % note)
@@ -916,7 +991,7 @@ def render_comps(result, currency, today):
     if result["call"] == "usable":
         lines.append("CALL: usable. %s." % reason)
         lines.append("Use the median, %s, as the sold price of this exact version and grade."
-                     % money(result["median"], currency))
+                     % exact_money(result["median"], currency))
     elif result["call"] == "wide":
         lines.append("CALL: check first. %s." % reason)
         lines.append("Range: %s to %s. No single price until the sales are checked." % (low, high))
@@ -948,25 +1023,48 @@ def emit(payload, as_json, text):
         print(text)
 
 
-def cmd_card(args):
-    card = resolve(args.code, args.page_lang)
-    version = clean_words(re.sub(r"[,;]+", " ", args.version)) if args.version else None
-    grade = clean_words(args.grade, 20) if args.grade else None
-    name = clean_words(args.name) if args.name else None
-    lang = args.lang or None
-    tcgplayer_url = (args.tcgplayer_url or "").strip() or None
+def card_links(code, version=None, grade=None, lang=None, cert=None, grader=None, name=None,
+               page_lang="en", index=None, tcgplayer_url=None, cardmarket_id=None, all_sites=False):
+    """The links of the card command for one card, in the order of this tool, kept to the
+    language and the era of the card. Returns a dict: card, version, grade, name, lang, grader,
+    words, links, by_language, by_era, warnings. cmd_card prints it; bounty.py calls it, so the
+    two cannot drift apart. Raises ToolError on a refused input."""
+    card = resolve(code, page_lang, index=index)
+    version = clean_words(re.sub(r"[,;]+", " ", version)) if version else None
+    grade = clean_words(grade, 20) if grade else None
+    name = clean_words(name) if name else None
+    lang = lang or None
+    tcgplayer_url = (tcgplayer_url or "").strip() or None
     if tcgplayer_url and not TCGPLAYER_PRODUCT.match(tcgplayer_url):
         raise ToolError("--tcgplayer-url must be a TCGplayer product address, as prices.py --json "
                         "gives it (https://www.tcgplayer.com/product/<number>/<name>).")
-    cardmarket_id = plain(str(args.cardmarket_id)) if args.cardmarket_id else None
+    cardmarket_id = plain(str(cardmarket_id)) if cardmarket_id else None
     if cardmarket_id and not re.match(r"^[0-9]{1,9}$", cardmarket_id):
         raise ToolError("--cardmarket-id is the Cardmarket product number (digits only).")
+    grader_used = grader_key(grader) if grader else "psa"
     words = search_words(card["code"], card["focus"], card["era"], lang, version, grade, name)
-    links = build_links(card["code"], name=name, version=version, grade=grade, lang=lang,
-                        cert=args.cert, grader=args.grader, tcgplayer_url=tcgplayer_url,
-                        cardmarket_id=cardmarket_id, words=words)
-    links, by_language, by_era = scope_links(links, lang, args.all_sites, card["era"])
+    found = build_links(card["code"], name=name, version=version, grade=grade, lang=lang,
+                        cert=cert, grader=grader_used, tcgplayer_url=tcgplayer_url,
+                        cardmarket_id=cardmarket_id, words=words, era=card["era"])
+    kept, by_language, by_era = scope_links(found, lang, all_sites, card["era"])
     warnings = card_warnings(card, version, lang, by_language, by_era)
+    if grader and not cert:
+        warnings.append("! --grader %s without --cert: no lookup page is listed. Read the "
+                        "certificate number on the slab label and run again with --cert <number>."
+                        % grader_used)
+    return {"card": card, "version": version, "grade": grade, "name": name, "lang": lang,
+            "grader": grader_used, "words": words, "links": kept, "by_language": by_language,
+            "by_era": by_era, "warnings": warnings}
+
+
+def cmd_card(args):
+    res = card_links(args.code, version=args.version, grade=args.grade, lang=args.lang,
+                     cert=args.cert, grader=args.grader, name=args.name, page_lang=args.page_lang,
+                     tcgplayer_url=args.tcgplayer_url, cardmarket_id=args.cardmarket_id,
+                     all_sites=args.all_sites)
+    card, version, grade, name, lang = res["card"], res["version"], res["grade"], res["name"], res["lang"]
+    words, links, warnings = res["words"], res["links"], res["warnings"]
+    by_language, by_era = res["by_language"], res["by_era"]
     checked = sum(1 for link in links if link["address"] == CHECKED)
     stamp = card["stamp"] or {}
     payload = {
@@ -999,6 +1097,9 @@ def cmd_comps(args):
     if args.min_sales < MIN_SALES_FLOOR:
         raise ToolError("--min-sales cannot go under %d: fewer sales do not make a price."
                         % MIN_SALES_FLOOR)
+    if args.min_sales > MIN_SALES_MAX:
+        raise ToolError("--min-sales is %d at most, not %d: give a number from %d to %d."
+                        % (MIN_SALES_MAX, args.min_sales, MIN_SALES_FLOOR, MIN_SALES_MAX))
     if not 1 <= args.window_days <= WINDOW_DAYS_MAX:
         raise ToolError("--window-days is 1 to %d." % WINDOW_DAYS_MAX)
     sales = [parse_sale(text) for text in (args.sale or [])]
@@ -1090,7 +1191,7 @@ def build_parser():
     card.add_argument("--all-sites", action="store_true",
                       help="list every site, whatever the language and the era of the card")
     card.add_argument("--cert", help="certificate number of a slab")
-    card.add_argument("--grader", default="psa", help="psa, cgc or bgs (with --cert)")
+    card.add_argument("--grader", help="psa, cgc or bgs, with --cert (psa when left out)")
     card.add_argument("--tcgplayer-url", help="exact TCGplayer product page: the url of the matching row in prices.py --json")
     card.add_argument("--cardmarket-id", help="Cardmarket product number: id_product of the matching row in prices.py --json")
     card.add_argument("--page-lang", choices=("en", "fr", "es", "it"), default="en",
@@ -1105,7 +1206,7 @@ def build_parser():
     comps.add_argument("--currency", help="3-letter code of the currency of every sale: USD, JPY, "
                                           "EUR. Needed unless each price carries its sign")
     comps.add_argument("--today", help="date used for the recency check (default: today)")
-    comps.add_argument("--min-sales", type=int, default=3, help="sales needed for a price (3 or more)")
+    comps.add_argument("--min-sales", type=int, default=3, help="sales needed for a price (3 to 100)")
     comps.add_argument("--window-days", type=int, default=90, help="how far back a sale counts (1 to 365)")
     comps.add_argument("--keep-duplicates", action="store_true",
                        help="count two sales with the same date and price as two sales")

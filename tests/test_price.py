@@ -13,9 +13,12 @@ import io
 import json
 import os
 import shutil
+import socket
+import ssl
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from decimal import Decimal
@@ -29,6 +32,11 @@ sys.dont_write_bytecode = True  # keep the skill folder clean
 _spec = importlib.util.spec_from_file_location("bounty_price_prices", str(TOOL))
 P = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(P)
+
+
+# No test writes in the real temp folder: the fallback cache place is off unless a test sets one.
+REAL_FALLBACK_CACHE_ROOT = P.fallback_cache_root
+P.fallback_cache_root = lambda: None
 
 
 def _no_network(*args, **kwargs):
@@ -547,7 +555,7 @@ class FakeResponse(object):
         return False
 
 
-class TestNetworkRules(unittest.TestCase):
+class NetworkCase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="bounty-prices-net-"))
         self._urlopen = urllib.request.urlopen
@@ -573,6 +581,8 @@ class TestNetworkRules(unittest.TestCase):
     def http_error(self, code):
         return urllib.error.HTTPError("https://tcgcsv.com/x", code, "err", {}, io.BytesIO(b""))
 
+
+class TestNetworkRules(NetworkCase):
     def test_429_stops_at_once_without_retry(self):
         def behaviour(n):
             raise self.http_error(429)
@@ -620,7 +630,7 @@ class TestNetworkRules(unittest.TestCase):
         self.assertFalse(meta["from_cache"])
         url, headers, timeout = self.calls[0]
         self.assertEqual(headers.get("User-agent"), "bounty-skill/0.1 (+https://bountypedia.com)")
-        self.assertEqual(timeout, 30)
+        self.assertEqual(timeout, 10)
         body2, meta2 = net.get(P.URL_TCG_GROUPS)
         self.assertTrue(meta2["from_cache"])
         self.assertEqual(len(self.calls), 1, "a fresh cache entry is not fetched again")
@@ -958,22 +968,62 @@ class TestNoNetwork(unittest.TestCase):
             os.environ["BOUNTY_CACHE"] = self._env
         shutil.rmtree(str(self.tmp), ignore_errors=True)
 
-    def test_no_answer_from_the_host_names_the_three_hosts(self):
-        def refused(*args, **kwargs):
-            raise urllib.error.URLError("[Errno 111] Connection refused")
+    SENTENCE = (
+        "STOP: The sandbox or the network blocks downloads.s3.cardmarket.com. "
+        "Allow tcgcsv.com, downloads.s3.cardmarket.com, www.ecb.europa.eu, or run with --offline."
+    )
 
-        urllib.request.urlopen = refused
+    def blocked_run(self, error):
+        calls = []
+
+        def opener(*args, **kwargs):
+            calls.append(kwargs.get("timeout"))
+            raise error
+
+        urllib.request.urlopen = opener
         code, text = P.run(["card", "OP05-119"])
+        return code, text, calls
+
+    def test_no_answer_from_the_host_names_the_three_hosts(self):
+        code, text, calls = self.blocked_run(urllib.error.URLError("[Errno 111] Connection refused"))
         self.assertEqual(code, P.NoNetwork.exit_code)
         self.assertEqual(code, 5)
+        self.assertEqual(text, self.SENTENCE)
+        self.assertEqual(len(calls), 1, "a refused connection is not tried again")
+        self.assertNotIn("Traceback", text)
+
+    def test_a_refused_proxy_tunnel(self):
+        code, text, calls = self.blocked_run(urllib.error.URLError(OSError("Tunnel connection failed: 403 Forbidden")))
+        self.assertEqual((code, text), (5, self.SENTENCE))
+        self.assertEqual(len(calls), 1)
+
+    def test_a_name_that_does_not_resolve(self):
+        for err in (
+            urllib.error.URLError(socket.gaierror(11001, "getaddrinfo failed")),
+            urllib.error.URLError(OSError("[Errno -3] Temporary failure in name resolution")),
+        ):
+            code, text, calls = self.blocked_run(err)
+            self.assertEqual((code, text), (5, self.SENTENCE), err)
+            self.assertEqual(len(calls), 1)
+
+    def test_a_timeout(self):
+        for err in (urllib.error.URLError(socket.timeout("timed out")), socket.timeout("The read operation timed out"), TimeoutError("timed out")):
+            code, text, calls = self.blocked_run(err)
+            self.assertEqual((code, text), (5, self.SENTENCE), err)
+            self.assertEqual(len(calls), 1, "a timeout is not waited for twice")
+            self.assertEqual(calls[0], 10)
+
+    def test_another_network_error_keeps_its_cause_and_the_rule(self):
+        err = urllib.error.URLError(ssl.SSLCertVerificationError(1, "certificate verify failed: unable to get local issuer certificate"))
+        code, text, calls = self.blocked_run(err)
+        self.assertEqual(code, 5)
+        self.assertEqual(len(calls), 2, "one retry at most")
         self.assertTrue(text.startswith("STOP: "), text)
         self.assertEqual(text.count("\n"), 0)
+        self.assertIn("certificate verify failed", text)
         for host in ("tcgcsv.com", "downloads.s3.cardmarket.com", "www.ecb.europa.eu"):
             self.assertIn(host, text)
-        self.assertIn("sandbox with no network", text)
-        self.assertIn("cardid.py and links.py need no network", text)
         self.assertIn("do not replace it with a number from memory", text)
-        self.assertNotIn("Traceback", text)
 
     def test_the_json_form_carries_the_kind(self):
         def refused(*args, **kwargs):
@@ -996,7 +1046,7 @@ class TestNoNetwork(unittest.TestCase):
 
 class TestCacheThatCannotBeWritten(PriceCase):
     def test_the_prices_are_still_shown(self):
-        net = P.Net(offline=False)
+        net = P.Net(offline=False)                         # the temp folder is off in these tests
         url = "https://tcgcsv.com/tcgplayer/68/groups"
         net._fetch = lambda u, expect: (b'{"results": []}', {})
         net.root = self.tmp / "a-file-not-a-folder"
@@ -1009,6 +1059,512 @@ class TestCacheThatCannotBeWritten(PriceCase):
         self.assertIn("BOUNTY_CACHE", net.notes[0])
         net.get(url)
         self.assertEqual(len(net.notes), 1)               # said once
+
+
+class TestCacheFolder(unittest.TestCase):
+    """The cache folder: never made on a read; the temp folder when the first place cannot be written."""
+
+    URL = "https://tcgcsv.com/tcgplayer/68/groups"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bounty-prices-cache-"))
+        self._env = {k: os.environ.get(k) for k in ("BOUNTY_CACHE", "BOUNTY_DATA_DIR")}
+        os.environ.pop("BOUNTY_CACHE", None)
+        self._fallback = P.fallback_cache_root
+        self._home = P.Path.home
+        self._urlopen = urllib.request.urlopen
+        urllib.request.urlopen = _no_network
+        self.blocker = self.tmp / "a-file-not-a-folder"
+        self.blocker.write_text("x", encoding="utf-8")   # mkdir and every write under it fail
+
+    def tearDown(self):
+        P.fallback_cache_root = self._fallback
+        P.Path.home = self._home
+        urllib.request.urlopen = self._urlopen
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(str(self.tmp), ignore_errors=True)
+
+    def fetching_net(self, **kw):
+        net = P.Net(**kw)
+        net._fetch = lambda u, expect: (b'{"results": []}', {})
+        return net
+
+    def test_a_folder_that_cannot_be_created_falls_back_to_the_temp_folder(self):
+        fb = self.tmp / "temp" / "bounty-skill" / "price"
+        P.fallback_cache_root = lambda: fb
+        net = self.fetching_net(root=self.blocker / "price")
+        body, meta = net.get(self.URL)
+        self.assertEqual(body, b'{"results": []}')
+        self.assertTrue((fb / P.cache_name(self.URL)).is_file())
+        self.assertEqual(meta["path"], str(fb / P.cache_name(self.URL)))
+        self.assertEqual(net.notes, [], "the temp folder is a quiet fallback")
+        again, meta2 = net.get(self.URL)
+        self.assertTrue(meta2["from_cache"])
+
+    def test_a_later_run_reads_the_temp_folder(self):
+        fb = self.tmp / "temp" / "bounty-skill" / "price"
+        P.fallback_cache_root = lambda: fb
+        P.Path.home = staticmethod(lambda: self.blocker)    # the home cache cannot be made
+        self.fetching_net().get(self.URL)
+        self.assertTrue((fb / P.cache_name(self.URL)).is_file())
+        later = P.Net(offline=True)
+        body, meta = later.get(self.URL)
+        self.assertEqual(body, b'{"results": []}')
+        self.assertTrue(meta["from_cache"])
+
+    def test_no_folder_at_all_is_one_note(self):
+        P.fallback_cache_root = lambda: self.blocker / "temp"
+        net = self.fetching_net(root=self.blocker / "price")
+        body, meta = net.get(self.URL)
+        self.assertEqual(body, b'{"results": []}')
+        self.assertFalse(meta["from_cache"])
+        net.get(self.URL)
+        self.assertEqual(len(net.notes), 1)
+        self.assertIn("cannot be written", net.notes[0])
+        self.assertIn("nor the one under the temp folder", net.notes[0])
+        self.assertIn("BOUNTY_CACHE", net.notes[0])
+
+    def test_a_read_never_creates_a_folder(self):
+        P.fallback_cache_root = lambda: self.tmp / "temp"
+        root = self.tmp / "nothing" / "price"
+        with self.assertRaises(P.CacheMiss):
+            P.Net(root=root, offline=True).get(self.URL)
+        os.environ["BOUNTY_CACHE"] = str(self.tmp / "named")
+        os.environ["BOUNTY_DATA_DIR"] = str(FIXTURES / "index")
+        code, text = P.run(["card", "OP05-119", "--offline"])
+        self.assertEqual(code, 4)
+        self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), ["a-file-not-a-folder"])
+
+    def test_bounty_cache_keeps_priority(self):
+        os.environ["BOUNTY_CACHE"] = str(self.tmp / "mine")
+        P.Path.home = staticmethod(lambda: self.tmp / "home")
+        self.assertEqual(P.cache_root(), self.tmp / "mine" / "price")
+        os.environ.pop("BOUNTY_CACHE")
+        self.assertEqual(P.cache_root(), self.tmp / "home" / ".cache" / "bounty-skill" / "price")
+
+
+class TestNamedFolderAndSharedTemp(unittest.TestCase):
+    """A folder named by BOUNTY_CACHE is read alone; the shared temp folder is never the current
+    folder and, on a system with user ids, never a folder another user owns."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bounty-prices-named-"))
+        self._env = {k: os.environ.get(k) for k in ("BOUNTY_CACHE",)}
+        self._fallback = P.fallback_cache_root
+        self._urlopen = urllib.request.urlopen
+        urllib.request.urlopen = _no_network
+
+    def tearDown(self):
+        P.fallback_cache_root = self._fallback
+        urllib.request.urlopen = self._urlopen
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(str(self.tmp), ignore_errors=True)
+
+    def test_a_named_folder_is_read_alone(self):
+        fb = self.tmp / "temp" / "bounty-skill" / "price"
+        fb.mkdir(parents=True)
+        name = P.cache_name(P.URL_TCG_GROUPS)
+        shutil.copy(str(FIXTURES / name), str(fb / name))
+        shutil.copy(str(FIXTURES / (name + ".meta.json")), str(fb / (name + ".meta.json")))
+        P.fallback_cache_root = lambda: fb
+        empty = self.tmp / "named"
+        empty.mkdir()
+        os.environ["BOUNTY_CACHE"] = str(empty)
+        with self.assertRaises(P.CacheMiss):
+            P.Net(offline=True).get(P.URL_TCG_GROUPS)
+        os.environ.pop("BOUNTY_CACHE")
+        P.Path.home, home = staticmethod(lambda: self.tmp / "home"), P.Path.home
+        try:
+            body, meta = P.Net(offline=True).get(P.URL_TCG_GROUPS)  # nobody named a folder: temp is read
+        finally:
+            P.Path.home = home
+        self.assertTrue(meta["from_cache"])
+
+    def test_the_current_folder_is_never_the_temp_fallback(self):
+        cwd = os.getcwd()
+        os.chdir(str(self.tmp))
+        try:
+            with unittest.mock.patch.object(P.tempfile, "gettempdir", return_value=str(self.tmp)):
+                self.assertIsNone(REAL_FALLBACK_CACHE_ROOT())
+            with unittest.mock.patch.object(P.tempfile, "gettempdir", return_value=str(self.tmp / "t")):
+                self.assertEqual(REAL_FALLBACK_CACHE_ROOT(), self.tmp / "t" / "bounty-skill" / "price")
+            with unittest.mock.patch.object(P.tempfile, "gettempdir", side_effect=OSError("no temp")):
+                self.assertIsNone(REAL_FALLBACK_CACHE_ROOT())
+        finally:
+            os.chdir(cwd)
+
+    def test_a_temp_folder_another_user_owns_is_not_used(self):
+        folder = self.tmp / "bounty-skill"
+        folder.mkdir()
+        mine = os.stat(str(folder)).st_uid
+        with unittest.mock.patch.object(P.os, "getuid", create=True, return_value=mine + 1):
+            self.assertFalse(P.owned_by_me(folder))
+            with unittest.mock.patch.object(P.tempfile, "gettempdir", return_value=str(self.tmp)):
+                self.assertIsNone(REAL_FALLBACK_CACHE_ROOT())
+        with unittest.mock.patch.object(P.os, "getuid", create=True, return_value=mine):
+            self.assertTrue(P.owned_by_me(folder))
+            self.assertTrue(P.owned_by_me(self.tmp / "not-made-yet"))
+
+
+class TestNoHomeFolder(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bounty-prices-home-"))
+        self._home = P.Path.home
+        self._fallback = P.fallback_cache_root
+        self._file = P.__file__
+        self._env = {k: os.environ.get(k) for k in ("BOUNTY_CACHE", "BOUNTY_DATA_DIR")}
+
+    def tearDown(self):
+        P.Path.home = self._home
+        P.fallback_cache_root = self._fallback
+        P.__file__ = self._file
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(str(self.tmp), ignore_errors=True)
+
+    def no_home(self, error):
+        def home():
+            raise error
+
+        P.Path.home = staticmethod(home)
+
+    def test_home_dir_is_none_for_each_failure(self):
+        for err in (RuntimeError("Could not determine home directory."), KeyError("HOME"), OSError("no passwd entry")):
+            self.no_home(err)
+            self.assertIsNone(P.home_dir(), err)
+
+    def test_cache_goes_to_the_temp_folder(self):
+        os.environ.pop("BOUNTY_CACHE", None)
+        self.no_home(KeyError("HOME"))
+        P.fallback_cache_root = lambda: self.tmp / "bounty-skill" / "price"
+        self.assertEqual(P.cache_root(), self.tmp / "bounty-skill" / "price")
+        self.assertEqual(P.Net().root, self.tmp / "bounty-skill" / "price")
+        P.fallback_cache_root = lambda: None
+        self.assertIsNone(P.cache_root(), "no folder at all: no cache, never the root of the drive")
+
+    def test_no_folder_at_all_runs_with_no_cache_and_one_note(self):
+        os.environ.pop("BOUNTY_CACHE", None)
+        self.no_home(KeyError("HOME"))
+        P.fallback_cache_root = lambda: None
+        net = P.Net()
+        self.assertIsNone(net.root)
+        self.assertIsNone(net.read_root())
+        net._fetch = lambda u, expect: (b'{"results": []}', {})
+        body, meta = net.get(P.URL_TCG_GROUPS)
+        self.assertEqual(body, b'{"results": []}')
+        self.assertFalse(meta["from_cache"])
+        net.get(P.URL_TCG_GROUPS)
+        self.assertEqual(len(net.notes), 1, net.notes)
+        self.assertIn("No cache folder is known", net.notes[0])
+        offline = P.Net(offline=True)
+        with self.assertRaises(P.CacheMiss) as cm:
+            offline.get(P.URL_TCG_GROUPS)
+        self.assertIn("no cache folder is known", str(cm.exception))
+
+    def test_the_home_folder_is_not_asked_when_the_skill_copy_is_there(self):
+        os.environ.pop("BOUNTY_DATA_DIR", None)
+        self.no_home(AssertionError("the home folder was asked for"))
+        places = P.index_candidates()
+        self.assertEqual(places, [Path(self._file).resolve().parents[1] / "data" / "cards-index.json"])
+
+    def test_without_the_skill_copy_and_without_home_that_place_is_skipped(self):
+        os.environ.pop("BOUNTY_DATA_DIR", None)
+        P.__file__ = str(self.tmp / "bounty" / "scripts" / "prices.py")
+        self.no_home(KeyError("HOME"))
+        self.assertEqual(P.index_candidates(), [self.tmp / "bounty" / "data" / "cards-index.json"])
+        P.Path.home = staticmethod(lambda: self.tmp / "home")
+        self.assertEqual(P.index_candidates()[-1], self.tmp / "home" / ".cache" / "bounty-skill" / "cards-index.json")
+        index, msg = P.load_index()
+        self.assertIsNone(index)
+        self.assertIn("BOUNTY_DATA_DIR", msg)
+
+    def test_the_ladder_runs_with_no_home_folder(self):
+        cache = self.tmp / "price"
+        cache.mkdir()
+        for f in FIXTURES.iterdir():
+            if f.is_file() and f.name != "ABOUT.txt":
+                shutil.copy(str(f), str(cache / f.name))
+        os.environ["BOUNTY_CACHE"] = str(self.tmp)
+        os.environ["BOUNTY_DATA_DIR"] = str(FIXTURES / "index")
+        for err in (RuntimeError("Could not determine home directory."), KeyError("HOME")):
+            self.no_home(err)
+            code, text = P.run(["card", "OP05-119", "--offline"])
+            self.assertEqual(code, 0, text)
+
+
+class TestTimeoutSetting(unittest.TestCase):
+    def setUp(self):
+        self._env = os.environ.get("BOUNTY_TIMEOUT")
+
+    def tearDown(self):
+        if self._env is None:
+            os.environ.pop("BOUNTY_TIMEOUT", None)
+        else:
+            os.environ["BOUNTY_TIMEOUT"] = self._env
+
+    def test_default_is_ten_seconds(self):
+        os.environ.pop("BOUNTY_TIMEOUT", None)
+        self.assertEqual(P.TIMEOUT, 10)
+        self.assertEqual(P.timeout_seconds(), 10)
+
+    def test_a_number_of_seconds_changes_it(self):
+        for raw, want in (("4", 4), (" 25 ", 25), ("2.5", 2.5), ("60.0", 60)):
+            os.environ["BOUNTY_TIMEOUT"] = raw
+            self.assertEqual(P.timeout_seconds(), want, raw)
+
+    def test_anything_else_is_ignored(self):
+        for raw in ("", "abc", "0", "-5", "nan", "inf", "10s", "1,5"):
+            os.environ["BOUNTY_TIMEOUT"] = raw
+            self.assertEqual(P.timeout_seconds(), 10, raw)
+
+    def test_the_request_gets_it(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bounty-prices-timeout-"))
+        seen = []
+        real, sleep, gap = urllib.request.urlopen, P.time.sleep, P.MIN_GAP
+
+        def opener(req, timeout=None):
+            seen.append(timeout)
+            return FakeResponse(b'{"results": []}')
+
+        urllib.request.urlopen, P.time.sleep, P.MIN_GAP = opener, (lambda s: None), 0.0
+        try:
+            os.environ["BOUNTY_TIMEOUT"] = "3"
+            P.Net(root=tmp).get(P.URL_TCG_GROUPS)
+        finally:
+            urllib.request.urlopen, P.time.sleep, P.MIN_GAP = real, sleep, gap
+            shutil.rmtree(str(tmp), ignore_errors=True)
+        self.assertEqual(seen, [3])
+
+
+class TestSealedCurrencyColumn(PriceCase):
+    """By default the Cardmarket sealed table is in EUR only; a converted column comes on request."""
+
+    def cardmarket_part(self, text):
+        return text[text.index("CARDMARKET"):]
+
+    def test_default_table_is_eur_only(self):
+        code, text = self.run_tool("sealed", "OP05")
+        self.assertEqual(code, 0, text)
+        cm = self.cardmarket_part(text)
+        self.assertIn("trend EUR", cm)
+        self.assertIn("161.02", cm)
+        self.assertNotIn("172.36", text)        # 161.02 EUR at 1.0704: the number an agent once copied
+        self.assertNotIn("USD", cm)
+        self.assertNotIn("trend in", cm)
+        self.assertNotIn("FX:", text)
+        for flag in (["--currency", "EUR"], ["--currency", "eur"]):
+            code, again = self.run_tool("sealed", "OP05", *flag)
+            self.assertEqual(again, text)
+
+    def test_currency_usd_adds_the_named_column(self):
+        code, text = self.run_tool("sealed", "OP05", "--currency", "USD")
+        self.assertEqual(code, 0, text)
+        cm = self.cardmarket_part(text)
+        self.assertIn("trend in USD at the ECB rate below", cm)
+        self.assertNotIn("~trend", text)
+        self.assertIn("172.36", cm)
+        self.assertIn("FX: 1 EUR = 1.0704 USD (ECB euro reference rate, 2026-12-18)", text)
+        self.assertIn("a conversion, not a USD market price", text)
+
+    def test_currency_jpy_uses_the_ecb_yen_rate(self):
+        code, text = self.run_tool("sealed", "OP05", "--currency", "jpy")
+        self.assertEqual(code, 0, text)
+        self.assertIn("trend in JPY at the ECB rate below", text)
+        self.assertIn("27,835.53", text)           # 161.02 x 172.87
+        self.assertIn("FX: 1 EUR = 172.87 JPY (ECB euro reference rate, 2026-12-18)", text)
+        d = self.run_json("sealed", "OP05", "--currency", "JPY")
+        box = {r["name"]: r for r in d["cardmarket"]["rows"]}["Awakening of the New Era Booster Box (Non-English)"]
+        self.assertEqual(box["trend_eur"], "161.02")
+        self.assertEqual(box["trend_jpy_converted"], "27835.53")
+        self.assertEqual(box["trend_usd_converted"], "172.36")
+        self.assertEqual(d["cardmarket"]["converted"], {"currency": "JPY", "per_eur": "172.87", "source": "ECB euro reference rate", "date": "2026-12-18"})
+
+    def test_json_keys_that_existed_are_kept(self):
+        d = self.run_json("sealed", "OP05")
+        box = {r["name"]: r for r in d["cardmarket"]["rows"]}["Awakening of the New Era Booster Box (Non-English)"]
+        self.assertEqual(box["trend_usd_converted"], "172.36")
+        self.assertNotIn("converted", d["cardmarket"])
+        self.assertEqual(d["fx"]["eur_usd"], "1.0704")
+
+    def test_a_user_supplied_rate_is_named_so(self):
+        code, text = self.run_tool("sealed", "OP05", "--currency", "USD", "--fx", "1.10")
+        self.assertEqual(code, 0, text)
+        self.assertIn("trend in USD at the user-supplied rate below", text)
+        self.assertIn("177.12", text)              # 161.02 x 1.10
+        self.assertNotIn("ECB rate below", text)
+
+    def test_refused_currencies(self):
+        for argv, words in (
+            (["--currency", "XYZ"], "holds no rate for XYZ"),
+            (["--currency", "US"], "three-letter currency code"),
+            (["--currency", "JPY", "--fx", "1.1"], "--fx gives a USD per EUR rate only"),
+        ):
+            code, text = self.run_tool("sealed", "OP05", *argv)
+            self.assertEqual(code, 2, argv)
+            self.assertTrue(text.startswith("STOP: "), text)
+            self.assertEqual(text.count("\n"), 0)
+            self.assertIn(words, text)
+
+    def test_no_rate_in_the_cache_keeps_eur_only(self):
+        for f in (self.tmp / "price").glob("www.ecb.europa.eu*"):
+            f.unlink()
+        code, text = self.run_tool("sealed", "OP05", "--currency", "USD")
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("trend in USD", text)
+        self.assertIn("No FX rate: the Cardmarket table is in EUR only.", text)
+
+
+class TestExitCodes(NetworkCase):
+    """0 done, 2 refused input or no usable data, 3 the site refused, 4 offline cache miss, 5 blocked network."""
+
+    def test_site_errors_that_are_not_a_refusal_are_code_2(self):
+        cases = (
+            lambda n: (_ for _ in ()).throw(self.http_error(404)),
+            lambda n: (_ for _ in ()).throw(self.http_error(503)),
+            lambda n: FakeResponse(b"<!DOCTYPE html><html><body>Maintenance</body></html>"),
+            lambda n: FakeResponse(b"not json at all"),
+        )
+        for behaviour in cases:
+            self.calls = []
+            self.fake(behaviour)
+            with self.assertRaises(P.ToolError) as cm:
+                P.Net(root=self.tmp).get(P.URL_TCG_GROUPS)
+            self.assertEqual(cm.exception.exit_code, 2, str(cm.exception))
+            self.assertNotIsInstance(cm.exception, P.SourceBlocked)
+
+    def test_blocks_by_the_site_are_code_3(self):
+        self.assertEqual(P.SourceBlocked.exit_code, 3)
+        self.assertEqual(P.CacheMiss.exit_code, 4)
+        self.assertEqual(P.NoNetwork.exit_code, 5)
+        self.assertEqual(P.ToolError.exit_code, 2)
+
+    def test_a_server_error_ends_the_run_with_code_2(self):
+        self.fake(lambda n: (_ for _ in ()).throw(self.http_error(500)))
+        env = os.environ.get("BOUNTY_CACHE")
+        os.environ["BOUNTY_CACHE"] = str(self.tmp)
+        try:
+            code, text = P.run(["card", "OP05-119"])
+        finally:
+            if env is None:
+                os.environ.pop("BOUNTY_CACHE", None)
+            else:
+                os.environ["BOUNTY_CACHE"] = env
+        self.assertEqual(code, 2, text)
+        self.assertTrue(text.startswith("STOP: "))
+
+    def test_a_bad_argument_is_one_stop_line_with_code_2(self):
+        for argv in (["card"], ["card", "OP05-119", "--currency", "GBP"], ["sealed"], ["nothing"]):
+            code, text = P.run(argv)
+            self.assertEqual(code, 2, argv)
+            self.assertTrue(text.startswith("STOP: "), text)
+            self.assertEqual(text.count("\n"), 0, text)
+            self.assertIn("--help", text)
+        code, text = P.run(["card", "--json"])
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(text)["kind"], "ToolError")
+
+    def test_an_unexpected_error_is_one_line_not_a_traceback(self):
+        real = P.run
+
+        def broken(argv=None, net=None):
+            raise ValueError("bad data\nsecond line")
+
+        P.run = broken
+        out, err = io.StringIO(), io.StringIO()
+        old = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = out, err
+        try:
+            code = P.main(["card", "OP05-119"])
+        finally:
+            sys.stdout, sys.stderr = old
+            P.run = real
+        self.assertEqual(code, 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(err.getvalue().count("\n"), 1)
+        self.assertIn("STOP: prices.py met an unexpected error (ValueError: bad data)", err.getvalue())
+
+    def test_no_command_is_one_stop_line_with_code_2(self):
+        code, text = P.run([])
+        self.assertEqual(code, 2)
+        self.assertTrue(text.startswith("STOP: No command given."), text)
+        self.assertEqual(text.count("\n"), 0)
+        out, err = io.StringIO(), io.StringIO()
+        old = sys.stdout, sys.stderr
+        sys.stdout, sys.stderr = out, err
+        try:
+            self.assertEqual(P.main([]), 2)
+        finally:
+            sys.stdout, sys.stderr = old
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("STOP: No command given.", err.getvalue())
+
+    def test_blocked_kind_reads_the_error_type_whatever_its_words(self):
+        self.assertEqual(P.blocked_kind(urllib.error.URLError(socket.gaierror(-9999, "x"))), "dns")
+        self.assertEqual(P.blocked_kind(urllib.error.URLError(TimeoutError())), "timeout")
+        self.assertEqual(P.blocked_kind(urllib.error.URLError(socket.timeout())), "timeout")
+        self.assertEqual(P.blocked_kind(urllib.error.URLError(ConnectionRefusedError())), "refused")
+        self.assertIsNone(P.blocked_kind(urllib.error.URLError(ssl.SSLError(1, "certificate verify failed"))))
+
+
+class TestDatesAndLadderHelpers(PriceCase):
+    def test_each_tcgplayer_row_carries_the_date_of_its_file(self):
+        g, fx = self.gather("OP05-119")
+        self.assertTrue(g["tcg_rows"])
+        for r in g["tcg_rows"]:
+            self.assertEqual(r["file_date"].strftime("%Y-%m-%d"), "2026-12-20")
+        d = self.run_json("card", "OP05-119")
+        self.assertEqual({r["file_date"] for r in d["tcgplayer"]["rows"]}, {"2026-12-20"})
+
+    def test_the_ladder_helper_is_the_ladder_of_the_card_command(self):
+        g, fx = self.gather("OP05-119")
+        spans = P.ladder(g["tcg_rows"], g["cm_rows"])
+        d = self.run_json("card", "OP05-119")
+        self.assertEqual(list(spans), list(d["ladder"]))
+        for name, span in spans.items():
+            self.assertEqual(P.jnum(span["low"]), d["ladder"][name]["low"])
+            self.assertEqual(span["low_label"], d["ladder"][name]["low_label"])
+        english = P.ladder_groups(g["tcg_rows"], g["cm_rows"], langs=("EN", "unknown"))
+        self.assertEqual(list(english), ["TCGplayer", "Cardmarket EN", "Cardmarket language unknown"])
+
+    def test_sealed_json_gives_the_date_of_each_file(self):
+        d = self.run_json("sealed", "OP05")
+        self.assertEqual(d["cardmarket"]["price_guide_date"], "2026-12-21")
+        self.assertTrue(d["tcgplayer"]["file_dates"])
+        for row in d["tcgplayer"]["rows"]:
+            self.assertEqual(row["file_date"], d["tcgplayer"]["file_dates"][row["group"]])
+
+
+class TestSpreadOffline(PriceCase):
+    def test_spread_without_a_rate_in_the_cache_is_code_4(self):
+        for f in (self.tmp / "price").glob("www.ecb.europa.eu*"):
+            f.unlink()
+        code, text = self.run_tool("spread", "OP09-004")
+        self.assertEqual(code, 4, text)
+        self.assertIn("Pass --fx", text)
+
+
+class TestOlderCardTypedWithASpace(PriceCase):
+    def setUp(self):
+        super().setUp()
+        os.environ["BOUNTY_DATA_DIR"] = str(ROOT / "tests" / "fixtures" / "id")
+
+    def test_the_next_command_uses_the_code_of_the_card_list(self):
+        for typed in ("c a2", "C A2", "ca2"):
+            code, text = self.run_tool("card", typed)
+            self.assertEqual(code, 2, typed)
+            self.assertIn("Next: links.py card C-A2 --lang jp", text)
+            self.assertNotIn("links.py card {} ".format(typed), text)
 
 
 if __name__ == "__main__":

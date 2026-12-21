@@ -41,6 +41,17 @@ VERDICT RULE
   "too close to call" anything else. A tie goes to selling raw: that money
                       is certain and immediate.
 
+CARD INDEX (read only, for the version list)
+  $BOUNTY_DATA_DIR/cards-index.json, else the copy that ships with the bounty
+  skill (<script>/../../bounty/data/cards-index.json), else
+  ~/.cache/bounty-skill/cards-index.json, looked at only when the copy next to
+  the script is missing and a home folder exists. Without an index the run
+  goes on and says the version list was skipped.
+
+EXIT CODES
+  0 done, 2 a refused input or a missing reference table (one line),
+  1 an unexpected failure (one plain line, no traceback). Output is UTF-8.
+
 Nothing here is a promise. Only the grading company grades. Not financial
 advice.
 """
@@ -261,6 +272,8 @@ def load_ref(args, name):
             return json.load(fh)
     except ValueError as exc:
         raise GradeError("reference file %s is not valid JSON: %s" % (path.as_posix(), exc))
+    except OSError as exc:
+        raise GradeError("reference file %s cannot be read: %s" % (path.as_posix(), exc))
 
 
 def get_grader(data, gid):
@@ -565,14 +578,31 @@ def decide(edge, raw_net, be, p10, margin=DEFAULT_MARGIN, cushion=CUSHION):
 # card label and version list (read-only use of the Bountypedia index)
 # --------------------------------------------------------------------------
 
+def home_dir():
+    """The user's home folder, or None where none is defined (a service, a
+    container, a sandbox)."""
+    try:
+        return Path.home()
+    except (RuntimeError, KeyError, OSError):
+        return None
+
+
 def index_candidates():
+    """Places where cards-index.json is looked for, in order. The home folder
+    is asked for only when the copy next to the script is missing, and that
+    place is skipped when there is no home folder."""
     paths = []
     env = os.environ.get("BOUNTY_DATA_DIR")
     if env:
         paths.append(Path(env) / "cards-index.json")
     # <skills folder>/bounty-grade/scripts/ -> <skills folder>/bounty/data/
-    paths.append(HERE.parent.parent / "bounty" / "data" / "cards-index.json")
-    paths.append(Path.home() / ".cache" / "bounty-skill" / "cards-index.json")
+    beside = HERE.parent.parent / "bounty" / "data" / "cards-index.json"
+    paths.append(beside)
+    if beside.is_file():
+        return paths
+    home = home_dir()
+    if home is not None:
+        paths.append(home / ".cache" / "bounty-skill" / "cards-index.json")
     return paths
 
 
@@ -1996,6 +2026,13 @@ def main(argv=None):
     except GradeError as exc:
         sys.stderr.write("error: %s\n" % exc)
         return 2
+    except KeyboardInterrupt:
+        sys.stderr.write("error: stopped.\n")
+        return 1
+    except Exception as exc:  # never a traceback: one plain line and an exit code
+        sys.stderr.write("error: unexpected failure (%s: %s). Nothing was computed.\n"
+                         % (type(exc).__name__, exc))
+        return 1
 
 
 if __name__ == "__main__":

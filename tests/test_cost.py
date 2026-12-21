@@ -5,7 +5,8 @@ Run from the repository root:
 
 No network: the only network door of the tool (http_get) is replaced by a
 function that serves tests/fixtures/cost/eurofxref-daily.xml, a real ECB file
-fetched on 2026-12-21 (rates dated 2026-12-18).
+fetched on 2026-12-21 (rates dated 2026-12-18), or urllib.request.urlopen is
+replaced by a stand-in. The fallback cache folder is kept inside each test.
 """
 
 import contextlib
@@ -15,6 +16,9 @@ import io
 import json
 import os
 import shutil
+import socket
+import ssl
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -51,8 +55,14 @@ class Base(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, {"BOUNTY_CACHE": self.tmp})
         patcher.start()
         self.addCleanup(patcher.stop)
-        for name in ("BOUNTY_FEES", "BOUNTY_TODAY"):
+        for name in ("BOUNTY_FEES", "BOUNTY_TODAY", "BOUNTY_TIMEOUT"):
             os.environ.pop(name, None)
+        # the fallback cache folder lives under the system temp folder: keep it inside this test
+        self.systemp = os.path.join(self.tmp, "systemp")
+        os.makedirs(self.systemp)
+        temp_patch = mock.patch.object(tempfile, "tempdir", self.systemp)
+        temp_patch.start()
+        self.addCleanup(temp_patch.stop)
         self.fees = costs.load_fees(str(FEES))
 
     def run_cli(self, *argv, **kw):
@@ -264,7 +274,7 @@ class FeeArithmetic(Base):
 
     def test_wrong_currency_is_refused(self):
         code, _out, err = self.run_cli("net", "--price", "100", "--venue", "ebay-us", "--currency", "EUR")
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 2)
         self.assertIn("USD", err)
 
 
@@ -357,7 +367,7 @@ class BreakEven(Base):
         # Cardmarket takes 5%: a profit of 96% of the sale price can never be reached
         code, _out, err = self.run_cli("breakeven", "--buy-price", "760", "--venue", "cardmarket",
                                        "--target-margin", "0.96", "--margin-basis", "sale")
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 2)
         self.assertIn("100%", err)
 
     def test_unknown_fee_stops_breakeven(self):
@@ -458,11 +468,13 @@ class Compare(Base):
         self.assertEqual(rows["snkrdunk"]["net"], "195560")
 
     def test_offline_without_cache_asks_for_fx(self):
+        # the ranking that needs no rate is still printed; exit 4 says the ECB file is not in the cache
         code, out, _err = self.run_cli("compare", "--price", "1250", "--venues", "cardmarket,ebay-us", "--offline",
                                        http=costs.http_get)
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 4)
         self.assertIn("Not computed", out)
         self.assertIn("--fx USD/EUR=RATE", out)
+        self.assertIn("eBay", out)
 
     def test_text_output(self):
         code, out, _err = self.run_cli("compare", "--price", "1250", "--venues", "ebay-us,tcgplayer,cardmarket,local",
@@ -571,7 +583,8 @@ class Landed(Base):
     def test_threshold_in_another_currency_needs_a_rate(self):
         code, _out, err = self.run_cli("landed", "--price", "120", "--currency", "USD", "--from", "US", "--to", "GB",
                                        "--offline", http=costs.http_get)
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 4)
+        self.assertTrue(err.startswith("STOP: "), err)
         self.assertIn("--fx USD/GBP=RATE", err)
 
 
@@ -580,7 +593,7 @@ class Network(Base):
         source = SCRIPT.read_text(encoding="utf-8")
         self.assertEqual(source.count("urlopen("), 1)
         self.assertEqual(costs.UA, "bounty-skill/0.1 (+https://bountypedia.com)")
-        self.assertEqual(costs.TIMEOUT, 30)
+        self.assertEqual(costs.TIMEOUT, 10)
         self.assertEqual(costs.ECB_TTL_HOURS, 20)
         for host in ("ebay.com/sch", "api.ebay", "pricecharting", "tcgplayer.com/product", "cardmarket.com/en/OnePiece/Products"):
             self.assertNotIn(host, source)
@@ -616,7 +629,7 @@ class Network(Base):
 
     def test_offline_uses_an_old_cache_and_fails_cleanly_without_one(self):
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("no request expected")):
-            with self.assertRaises(costs.CostError):
+            with self.assertRaises(costs.CacheMiss):
                 costs.http_get(costs.ECB_URL, costs.ECB_CACHE_NAME, 20, offline=True)
             target = Path(self.tmp) / costs.ECB_CACHE_NAME
             shutil.copy(str(FIXTURES / "eurofxref-daily.xml"), str(target))
@@ -677,7 +690,7 @@ class Network(Base):
 
         with mock.patch("urllib.request.urlopen", side_effect=door), mock.patch("time.sleep"):
             body, info = costs.http_get(costs.ECB_URL, costs.ECB_CACHE_NAME, 20)
-        self.assertEqual(seen, {"ua": costs.UA, "timeout": 30})
+        self.assertEqual(seen, {"ua": costs.UA, "timeout": 10})
         self.assertFalse(info["from_cache"])
         self.assertEqual((Path(self.tmp) / costs.ECB_CACHE_NAME).read_bytes(), payload)
 
@@ -720,7 +733,7 @@ class ReviewFixes(Base):
         self.assertEqual(data["landed"], "60.00")
         for wrong in ("FRA", "Frnace", "Malaysia", "1"):
             code, _out, err = self.run_cli("landed", "--price", "50", "--currency", "EUR", "--from", "JP", "--to", wrong)
-            self.assertEqual(code, 1, wrong)
+            self.assertEqual(code, 2, wrong)
             self.assertIn("two-letter ISO code", err)
             self.assertNotIn("not in the tables", err)
 
@@ -733,7 +746,7 @@ class ReviewFixes(Base):
                 self.assertIn("rate '%s'" % bad, err.getvalue())
         for bad in ("nan", "inf", "-inf"):
             code, _out, err = self.run_cli("fx", "--from", "EUR", "--to", "USD", "--fx", "EUR/USD=" + bad)
-            self.assertEqual(code, 1, bad)
+            self.assertEqual(code, 2, bad)
             self.assertIn("--fx", err)
 
     def test_broken_fee_file_stops_cleanly(self):
@@ -742,7 +755,7 @@ class ReviewFixes(Base):
                              ('{"venues": {}, "import": {}}', "'import' section")):
             bad.write_text(text, encoding="utf-8")
             code, _out, err = self.run_cli("net", "--price", "5", "--venue", "ebay-us", "--fees", str(bad))
-            self.assertEqual(code, 1, text)
+            self.assertEqual(code, 2, text)
             self.assertIn(expect, err)
 
     def test_card_code_or_title_as_price_points_to_bounty_id(self):
@@ -804,7 +817,7 @@ class ReviewFixes(Base):
         self.assertEqual(data["converted"], "260.06")
         for wrong in ("RM", "dollars", "\u5186"):
             code, _out, err = self.run_cli("net", "--price", "500", "--venue", "local", "--currency", wrong)
-            self.assertEqual(code, 1, wrong)
+            self.assertEqual(code, 2, wrong)
             self.assertIn("three-letter code", err)
 
     def test_a_page_that_is_not_the_ecb_file_is_not_cached(self):
@@ -834,6 +847,397 @@ class ReviewFixes(Base):
             self.assertEqual(costs.parse_ecb(target.read_bytes())[0], "2026-12-18")
         with self.assertRaises(costs.CostError):
             costs.parse_ecb(b"<Cube><Cube time='2026-12-18'><Cube currency='USD' rate='abc'/></Cube></Cube>")
+
+
+class Page(object):
+    def __init__(self, body):
+        self.body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return self.body
+
+
+def ecb_page(*args, **kwargs):
+    return Page((FIXTURES / "eurofxref-daily.xml").read_bytes())
+
+
+BLOCKED = ("STOP: The sandbox or the network blocks www.ecb.europa.eu. "
+           "Allow www.ecb.europa.eu, or run with --offline, or give --fx.")
+
+
+class CacheFolder(Base):
+    """Audit finding 4: the cache folder never ends in a traceback."""
+
+    def blocked_path(self, name):
+        # a folder under a plain file can never be created, on every system
+        plain = Path(self.tmp) / ("plain-file-" + name)
+        plain.write_text("x", encoding="utf-8")
+        return plain / "cache"
+
+    def test_unwritable_cache_falls_back_to_the_temp_folder(self):
+        os.environ["BOUNTY_CACHE"] = str(self.blocked_path("a"))
+        with mock.patch("urllib.request.urlopen", side_effect=ecb_page), mock.patch("time.sleep"):
+            body, info = costs.http_get(costs.ECB_URL, costs.ECB_CACHE_NAME, 20, validate=costs.parse_ecb)
+        fallback = Path(self.systemp) / "bounty-skill" / costs.ECB_CACHE_NAME
+        self.assertTrue(fallback.is_file())
+        self.assertEqual(info["path"], fallback.as_posix())
+        # the next read finds the copy in the fallback folder, offline too
+        with mock.patch("urllib.request.urlopen", side_effect=AssertionError("no request expected")):
+            again, info = costs.http_get(costs.ECB_URL, costs.ECB_CACHE_NAME, 20, offline=True)
+        self.assertEqual(again, body)
+        self.assertTrue(info["from_cache"])
+
+    def test_no_writable_folder_runs_with_no_cache_and_one_note(self):
+        os.environ["BOUNTY_CACHE"] = str(self.blocked_path("b"))
+        tempfile.tempdir = str(self.blocked_path("c"))
+        with mock.patch("urllib.request.urlopen", side_effect=ecb_page), mock.patch("time.sleep"):
+            code, out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--amount", "42000", "--json",
+                                          http=costs.http_get)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["converted"], "260.06")
+        notes = [line for line in err.splitlines() if line.strip()]
+        self.assertEqual(len(notes), 1, err)
+        self.assertTrue(notes[0].startswith("Note: no cache folder can be written"), err)
+        self.assertIn("BOUNTY_CACHE", notes[0])
+        self.assertNotIn("Traceback", err)
+
+    def test_permission_error_on_every_write_is_not_a_traceback(self):
+        real_mkdir = Path.mkdir
+
+        def refuse(*args, **kwargs):
+            raise PermissionError(1, "Operation not permitted")
+
+        missing = Path(self.tmp) / "home-cache"
+        os.environ["BOUNTY_CACHE"] = str(missing)
+        with mock.patch.object(Path, "mkdir", refuse), mock.patch.object(Path, "write_bytes", refuse), \
+                mock.patch("urllib.request.urlopen", side_effect=ecb_page), mock.patch("time.sleep"):
+            code, out, err = self.run_cli("compare", "--price", "1250", "--venues", "ebay-us,cardmarket",
+                                          "--currency", "USD", http=costs.http_get)
+        self.assertIs(Path.mkdir, real_mkdir)
+        self.assertEqual(code, 0, err)
+        self.assertIn("cardmarket", out.lower())
+        self.assertIn("Note: no cache folder can be written", err)
+
+    def test_a_read_never_creates_a_folder(self):
+        missing = Path(self.tmp) / "not-yet"
+        os.environ["BOUNTY_CACHE"] = str(missing)
+        with mock.patch("urllib.request.urlopen", side_effect=AssertionError("no request expected")):
+            with self.assertRaises(costs.CacheMiss):
+                costs.http_get(costs.ECB_URL, costs.ECB_CACHE_NAME, 20, offline=True)
+            code, _out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--offline", http=costs.http_get)
+        self.assertEqual(code, 4)
+        self.assertFalse(missing.exists())
+        self.assertFalse((Path(self.systemp) / "bounty-skill").exists())
+        self.assertTrue(err.startswith("STOP: "), err)
+        self.assertIn("--fx JPY/USD=RATE", err)
+
+    def test_the_current_folder_is_never_the_fallback(self):
+        os.environ.pop("BOUNTY_CACHE", None)
+        here = os.getcwd()
+        tempfile.tempdir = here
+        with mock.patch.object(Path, "home", side_effect=KeyError("HOME")):
+            self.assertIsNone(costs.temp_cache_dir())
+            self.assertEqual(costs.cache_dirs(), [])
+            self.assertIsNone(costs.cache_dir())
+            code, _out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--offline", http=costs.http_get)
+            self.assertEqual(code, 4)
+            self.assertIn("no cache folder", err)
+            with mock.patch("urllib.request.urlopen", side_effect=ecb_page), mock.patch("time.sleep"):
+                code, out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--amount", "42000",
+                                              http=costs.http_get)
+        self.assertEqual(code, 0, err)
+        self.assertIn("260.06", out)
+        self.assertIn("Note: no cache folder can be written (tried: none known)", err)
+        self.assertFalse(os.path.exists(os.path.join(here, "bounty-skill")))
+
+    def test_a_named_folder_is_read_alone(self):
+        # an ECB file left in the shared temp folder by an earlier run is not read when BOUNTY_CACHE
+        # names a folder that can be written, as in prices.py and japan.py
+        shared = Path(self.systemp) / "bounty-skill"
+        shared.mkdir(parents=True)
+        shutil.copy(str(FIXTURES / "eurofxref-daily.xml"), str(shared / costs.ECB_CACHE_NAME))
+        named = Path(self.tmp) / "named"
+        os.environ["BOUNTY_CACHE"] = str(named)
+        self.assertIsNone(costs.find_cached(costs.ECB_CACHE_NAME))
+        with mock.patch("urllib.request.urlopen", side_effect=AssertionError("no request expected")):
+            code, _out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--offline", http=costs.http_get)
+        self.assertEqual(code, 4, err)
+        os.environ["BOUNTY_CACHE"] = str(self.blocked_path("named"))
+        self.assertEqual(costs.find_cached(costs.ECB_CACHE_NAME), shared / costs.ECB_CACHE_NAME)
+
+    def test_a_temp_folder_owned_by_someone_else_is_not_read(self):
+        os.environ["BOUNTY_CACHE"] = str(self.blocked_path("x"))     # so the temp folder is read
+        shared = costs.temp_cache_dir()
+        shared.mkdir(parents=True)
+        planted = shared / costs.ECB_CACHE_NAME
+        planted.write_bytes(b"<planted/>")
+        mine = shared.stat().st_uid
+        with mock.patch.object(costs.os, "getuid", create=True, return_value=mine + 1):
+            self.assertFalse(costs._owned_by_me(shared))
+            self.assertIsNone(costs.find_cached(costs.ECB_CACHE_NAME))
+            with mock.patch("urllib.request.urlopen", side_effect=AssertionError("no request expected")):
+                code, _out, _err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--offline",
+                                                http=costs.http_get)
+            self.assertEqual(code, 4)
+        with mock.patch.object(costs.os, "getuid", create=True, return_value=mine):
+            self.assertTrue(costs._owned_by_me(shared))
+            self.assertEqual(costs.find_cached(costs.ECB_CACHE_NAME), planted)
+
+    def test_bounty_cache_keeps_priority(self):
+        own = Path(self.tmp) / "own"
+        os.environ["BOUNTY_CACHE"] = str(own)
+        with mock.patch("urllib.request.urlopen", side_effect=ecb_page), mock.patch("time.sleep"):
+            costs.http_get(costs.ECB_URL, costs.ECB_CACHE_NAME, 20)
+        self.assertTrue((own / costs.ECB_CACHE_NAME).is_file())
+        self.assertFalse((Path(self.systemp) / "bounty-skill").exists())
+        self.assertEqual(costs.cache_dirs()[0], own)
+
+
+class HomeFolder(Base):
+    """Audit finding 5: no home folder is not a traceback."""
+
+    def test_home_dir_returns_none_when_the_system_cannot_say(self):
+        for error in (RuntimeError("Could not determine home directory."), KeyError("HOME"), OSError("no")):
+            with mock.patch.object(Path, "home", side_effect=error):
+                self.assertIsNone(costs.home_dir())
+
+    def test_no_home_skips_the_home_candidate(self):
+        os.environ.pop("BOUNTY_CACHE", None)
+        with mock.patch.object(Path, "home", side_effect=RuntimeError("Could not determine home directory.")):
+            self.assertEqual(costs.cache_dirs(), [Path(self.systemp) / "bounty-skill"])
+            code, _out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--offline", http=costs.http_get)
+            self.assertEqual(code, 4)
+            self.assertNotIn("Traceback", err)
+            with mock.patch("urllib.request.urlopen", side_effect=ecb_page), mock.patch("time.sleep"):
+                code, out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--amount", "42000",
+                                              http=costs.http_get)
+        self.assertEqual(code, 0, err)
+        self.assertIn("260.06", out)
+        self.assertTrue((Path(self.systemp) / "bounty-skill" / costs.ECB_CACHE_NAME).is_file())
+
+    def test_home_is_not_asked_when_bounty_cache_is_set(self):
+        with mock.patch.object(Path, "home", side_effect=AssertionError("home folder asked")):
+            self.assertEqual(costs.cache_dirs()[0], Path(self.tmp))
+            code, _out, _err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--offline", http=costs.http_get)
+        self.assertEqual(code, 4)
+
+    def test_commands_without_network_never_ask_for_home(self):
+        os.environ.pop("BOUNTY_CACHE", None)
+        with mock.patch.object(Path, "home", side_effect=AssertionError("home folder asked")):
+            code, _out, err = self.run_cli("net", "--price", "1250", "--venue", "ebay-us")
+        self.assertEqual(code, 0, err)
+
+
+class TimeoutAndBlockedHost(Base):
+    """Audit finding 8: short timeout, one plain sentence when a host is blocked."""
+
+    def test_timeout_default_and_env(self):
+        self.assertEqual(costs.timeout_seconds(), 10)
+        for raw, expect in (("2.5", 2.5), ("30", 30.0), (" 4 ", 4.0), ("abc", 10), ("0", 10), ("-3", 10),
+                            ("nan", 10), ("inf", 10), ("", 10), ("10s", 10)):
+            os.environ["BOUNTY_TIMEOUT"] = raw
+            self.assertEqual(costs.timeout_seconds(), expect, raw)
+        os.environ["BOUNTY_TIMEOUT"] = "3"
+        seen = []
+
+        def door(request, timeout=None):
+            seen.append(timeout)
+            return ecb_page()
+
+        with mock.patch("urllib.request.urlopen", side_effect=door), mock.patch("time.sleep"):
+            costs.http_get(costs.ECB_URL, costs.ECB_CACHE_NAME, 20)
+        self.assertEqual(seen, [3.0])
+
+    def test_blocked_errors_give_the_fixed_sentence(self):
+        cases = (
+            ("refused tunnel", urllib.error.URLError(OSError("Tunnel connection failed: 403 Forbidden")), 1),
+            ("name not resolved", urllib.error.URLError(socket.gaierror(11001, "getaddrinfo failed")), 1),
+            ("refused connection", urllib.error.URLError(ConnectionRefusedError(10061, "refused")), 1),
+            ("timeout", urllib.error.URLError(socket.timeout("timed out")), 1),
+            ("timeout while reading", socket.timeout("The read operation timed out"), 1),
+            ("sandbox refuses the socket", PermissionError(1, "Operation not permitted"), 1),
+        )
+        for label, error, calls in cases:
+            with mock.patch("urllib.request.urlopen", side_effect=error) as door, mock.patch("time.sleep"):
+                with self.assertRaises(costs.NoNetwork) as caught:
+                    costs.http_get(costs.ECB_URL, "b-%s.xml" % label.replace(" ", "-"), 20)
+            self.assertEqual(str(caught.exception), BLOCKED[len("STOP: "):], label)
+            self.assertEqual(caught.exception.exit_code, 5)
+            self.assertEqual(door.call_count, calls, label)
+
+    def test_other_failures_are_not_called_blocked(self):
+        cert = ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+        for error in (urllib.error.URLError("down"), urllib.error.URLError(cert), cert):
+            with mock.patch("urllib.request.urlopen", side_effect=error), mock.patch("time.sleep"):
+                with self.assertRaises(costs.CostError) as caught:
+                    costs.http_get(costs.ECB_URL, "o.xml", 20)
+            self.assertNotIsInstance(caught.exception, costs.NoNetwork)
+        error = urllib.error.HTTPError(costs.ECB_URL, 503, "busy", None, None)
+        with mock.patch("urllib.request.urlopen", side_effect=error), mock.patch("time.sleep"):
+            code, _out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", http=costs.http_get)
+        self.assertEqual(code, 2)
+        self.assertTrue(err.startswith("STOP: MISSING INPUT: "), err)
+        self.assertIn("HTTP 503", err)
+
+    def test_cli_exit_5_with_one_line(self):
+        error = urllib.error.URLError(socket.gaierror(-2, "Name or service not known"))
+        with mock.patch("urllib.request.urlopen", side_effect=error), mock.patch("time.sleep"):
+            code, out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--amount", "42000",
+                                          http=costs.http_get)
+        self.assertEqual(code, 5)
+        self.assertEqual(out, "")
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertTrue(err.startswith(BLOCKED), err)
+        self.assertIn("--fx JPY/USD=RATE", err)
+        with mock.patch("urllib.request.urlopen", side_effect=error), mock.patch("time.sleep"):
+            code, data = self.run_json("landed", "--price", "120", "--currency", "USD", "--from", "US", "--to", "GB",
+                                       http=costs.http_get)
+        self.assertEqual(code, 5)
+        self.assertEqual(data["kind"], "network_blocked")
+        self.assertEqual(data["exit_code"], 5)
+        self.assertTrue(data["message"].startswith(BLOCKED[len("STOP: "):]))
+        self.assertIn("Name or service not known", data["detail"])
+
+    def test_compare_tries_the_host_once_and_keeps_the_rows_it_can(self):
+        error = urllib.error.URLError(OSError("Tunnel connection failed: 403 Forbidden"))
+        with mock.patch("urllib.request.urlopen", side_effect=error) as door, mock.patch("time.sleep"):
+            code, data = self.run_json("compare", "--price", "1250", "--venues", "ebay-us,cardmarket,mercari-jp",
+                                       "--currency", "USD", http=costs.http_get)
+        self.assertEqual(code, 5)
+        self.assertEqual(door.call_count, 1)
+        self.assertEqual([r["venue"] for r in data["rows"]], ["ebay-us"])
+        self.assertEqual(sorted(x["venue"] for x in data["not_computed"]), ["cardmarket", "mercari-jp"])
+        for x in data["not_computed"]:
+            self.assertTrue(x["reason"].startswith(BLOCKED[len("STOP: "):]), x["reason"])
+
+    def test_blocked_network_uses_an_old_copy_with_a_warning(self):
+        target = Path(self.tmp) / costs.ECB_CACHE_NAME
+        shutil.copy(str(FIXTURES / "eurofxref-daily.xml"), str(target))
+        old = 1_700_000_000
+        os.utime(str(target), (old, old))
+        error = urllib.error.URLError(socket.timeout("timed out"))
+        with mock.patch("urllib.request.urlopen", side_effect=error), mock.patch("time.sleep"):
+            code, data = self.run_json("fx", "--from", "JPY", "--to", "USD", "--amount", "42000",
+                                       http=costs.http_get)
+        self.assertEqual(code, 0)
+        self.assertEqual(data["date"], "2026-12-18")
+        self.assertTrue(any("could not be refreshed" in w and "blocks www.ecb.europa.eu" in w
+                            for w in data["warnings"]), data["warnings"])
+
+
+class ExitCodes(Base):
+    """The exit codes shared by the three network tools."""
+
+    def test_site_refusal_is_3(self):
+        error = urllib.error.HTTPError(costs.ECB_URL, 429, "slow down", None, None)
+        with mock.patch("urllib.request.urlopen", side_effect=error), mock.patch("time.sleep"):
+            code, _out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", http=costs.http_get)
+        self.assertEqual(code, 3)
+        self.assertTrue(err.startswith("STOP: www.ecb.europa.eu answered HTTP 429"), err)
+        with mock.patch("urllib.request.urlopen", return_value=Page(b"<html>Just a moment...</html>")), \
+                mock.patch("time.sleep"):
+            code, data = self.run_json("fx", "--from", "JPY", "--to", "USD", http=costs.http_get)
+        self.assertEqual(code, 3)
+        self.assertEqual((data["kind"], data["exit_code"]), ("site_refused", 3))
+
+    def test_offline_cache_miss_is_4(self):
+        code, data = self.run_json("fx", "--from", "JPY", "--to", "USD", "--offline", http=costs.http_get)
+        self.assertEqual(code, 4)
+        self.assertEqual((data["error"], data["kind"], data["exit_code"]), ("stopped", "not_in_cache", 4))
+
+    def test_refused_input_is_2_with_one_stop_line(self):
+        code, _out, err = self.run_cli("net", "--price", "100", "--venue", "ebay-us", "--currency", "EUR")
+        self.assertEqual(code, 2)
+        self.assertTrue(err.startswith("STOP: "), err)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        code, _out, err = self.run_cli("net", "--price", "30000", "--venue", "snkrdunk")
+        self.assertEqual(code, 2)
+        self.assertTrue(err.startswith("STOP: MISSING INPUT: "), err)
+
+    def test_bad_flags_are_one_stop_line_not_a_usage_block(self):
+        for argv in (["net", "--venue", "ebay-us"], ["net", "--price", "abc", "--venue", "ebay-us"],
+                     ["fx", "--from", "JPY", "--to", "USD", "--bogus"], ["nope"]):
+            with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(SystemExit) as caught:
+                    costs.main(argv)
+            self.assertEqual(caught.exception.code, 2, argv)
+            text = err.getvalue()
+            self.assertTrue(text.startswith("STOP: "), text)
+            self.assertNotIn("usage:", text)
+            self.assertEqual(len(text.strip().splitlines()), 1, text)
+            self.assertIn("--help", text)
+
+    def test_an_unexpected_error_is_one_stop_line_not_a_traceback(self):
+        with mock.patch("urllib.request.urlopen", side_effect=ValueError("boom stand-in")), \
+                mock.patch("time.sleep"):
+            code, out, err = self.run_cli("fx", "--from", "JPY", "--to", "USD", "--amount", "1", http=costs.http_get)
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "STOP: costs.py met an unexpected error (ValueError: boom stand-in). "
+                              "Nothing was computed.\n")
+        with mock.patch.dict(costs.RUN, {"tables": mock.Mock(side_effect=KeyError("bug"))}):
+            code, out, err = self.run_cli("tables")
+        self.assertEqual(code, 2)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+
+    def test_no_command_is_2(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(costs.main([]), 2)
+        self.assertTrue(err.getvalue().startswith("STOP: give a command"))
+
+    def test_help_still_works(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            with self.assertRaises(SystemExit) as caught:
+                costs.main(["net", "--help"])
+        self.assertEqual(caught.exception.code, 0)
+        self.assertIn("--venue", out.getvalue())
+
+
+class Utf8Output(Base):
+    """Audit finding 15: costs.py prints UTF-8, like the six other tools."""
+
+    def test_streams_are_set_to_utf8_with_replace(self):
+        out = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict")
+        err = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict")
+        with mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err):
+            costs.utf8_streams()
+            self.assertEqual((out.encoding, out.errors), ("utf-8", "replace"))
+            self.assertEqual((err.encoding, err.errors), ("utf-8", "replace"))
+
+    def test_json_keeps_non_ascii_text(self):
+        code, out, _err = self.run_cli("net", "--price", "500", "--venue", "local", "--currency", "\u5186", "--json")
+        self.assertEqual(code, 2)
+        self.assertIn("\u5186", out)
+        self.assertNotIn("\\u5186", out)
+
+    def test_the_json_result_keeps_non_ascii_text(self):
+        result = ({"command": "tables", "note": "\u5186 and \u00e9"}, 0)
+        with mock.patch.dict(costs.RUN, {"tables": mock.Mock(return_value=result)}):
+            code, out, _err = self.run_cli("tables", "--json")
+        self.assertEqual(code, 0)
+        self.assertIn("\u5186 and \u00e9", out)
+        self.assertNotIn("\\u", out)
+
+    def test_a_real_run_prints_utf8_bytes(self):
+        env = dict(os.environ)
+        for name in ("PYTHONIOENCODING", "PYTHONUTF8"):
+            env.pop(name, None)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["BOUNTY_CACHE"] = self.tmp
+        run = subprocess.run([sys.executable, "-B", str(SCRIPT), "net", "--price", "500", "--venue", "local",
+                              "--currency", "\u5186"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+                             cwd=self.tmp, timeout=60)
+        self.assertEqual(run.returncode, 2)
+        text = run.stderr.decode("utf-8")
+        self.assertTrue(text.startswith("STOP: currency '\u5186'"), text)
+        self.assertNotIn("Traceback", text)
 
 
 if __name__ == "__main__":

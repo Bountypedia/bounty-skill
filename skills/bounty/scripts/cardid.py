@@ -134,28 +134,68 @@ def natural_key(s):
 # Index
 # --------------------------------------------------------------------------
 
-def index_locations():
-    """Where the card index is looked for, in order."""
+def home_folder():
+    """The home folder, or None where the environment has none (a service, a
+    container or a sandbox without HOME or USERPROFILE). Python raises
+    RuntimeError, KeyError or OSError there, depending on the version."""
+    try:
+        return Path.home()
+    except (RuntimeError, KeyError, OSError):
+        return None
+
+
+def _user_path(text):
+    """A path typed by the user. "~" is expanded only when there is a home folder."""
+    p = Path(text)
+    if not str(text).startswith("~"):
+        return p
+    if home_folder() is None:
+        return p
+    try:
+        return p.expanduser()
+    except (RuntimeError, KeyError, OSError):
+        return p
+
+
+def _script_folder():
+    try:
+        return Path(__file__).resolve().parent
+    except OSError:
+        return Path(os.path.abspath(__file__)).parent
+
+
+def _index_places():
+    """Where the card index is looked for, in order. A generator, so that the
+    home folder is asked for only when the copy next to the script is missing."""
     env = os.environ.get("BOUNTY_DATA_DIR")
     if env:
-        p = Path(env).expanduser()
-        return [p if p.suffix.lower() == ".json" else p / INDEX_NAME]
-    here = Path(__file__).resolve()
-    out = []
-    if len(here.parents) > 1:
-        # <skills folder>/bounty/scripts/cardid.py -> <skills folder>/bounty/data/
-        out.append(here.parents[1] / "data" / INDEX_NAME)
+        p = _user_path(env)
+        yield p if p.suffix.lower() == ".json" else p / INDEX_NAME
+        return
+    # <skills folder>/bounty/scripts/cardid.py -> <skills folder>/bounty/data/
+    yield _script_folder().parent / "data" / INDEX_NAME
+    home = home_folder()
+    if home is not None:        # no home folder: the copy inside the skill is the only place
+        yield home / ".cache" / "bounty-skill" / INDEX_NAME
+
+
+def index_locations():
+    """Where the card index is looked for, in order."""
+    return list(_index_places())
+
+
+def _is_file(p):
     try:
-        out.append(Path.home() / ".cache" / "bounty-skill" / INDEX_NAME)
-    except RuntimeError:
-        pass        # no home folder in this environment: the copy inside the skill is enough
-    return out
+        return p.is_file()
+    except OSError:             # a folder this user may not open
+        return False
 
 
 def find_index(explicit=None):
-    places = [Path(explicit).expanduser()] if explicit else index_locations()
-    for p in places:
-        if p.is_file():
+    places = []
+    for p in ([_user_path(explicit)] if explicit else _index_places()):
+        places.append(p)
+        if _is_file(p):
             return p
     looked = "; ".join(str(p).replace("\\", "/") for p in places)
     raise ToolError(
@@ -618,13 +658,13 @@ def lookup_code(ix, query, era=None, line=None, set_key=None, lang="en"):
                     notes.append("No version \"%s\" of %s in the index: every version is "
                                  "listed instead." % (mod["suffix"], mod["code"]))
                 else:
-                    notes.append("The suffix %s is the Japanese-release numbering. English "
-                                 "prints number their parallels differently."
+                    notes.append("The suffix %s is the Japanese-release numbering. The "
+                                 "English release numbers its parallels differently."
                                  % mod["suffix"])
         elif mod:
             notes.append("\"%s\" reads as the modern code %s, which is not in the index "
                          "(generated %s). It can be a set newer than the index, a card "
-                         "with no Japanese print, or a misread code."
+                         "with no Japanese release, or a misread code."
                          % (query, mod["code"], generated))
         else:
             slug_hits = ix.by_slug.get(q.lower(), [])
@@ -691,7 +731,7 @@ def lookup_code(ix, query, era=None, line=None, set_key=None, lang="en"):
 
     if kept and len(families) == 1 and not any(ix.is_base(c) for c in kept) \
             and not (era or line or set_key):
-        notes.append("The plain base print of %s is not in the index: only these versions "
+        notes.append("The base version of %s is not in the index: only these versions "
                      "are." % kept[0]["c"])
 
     res = OrderedDict()
@@ -757,8 +797,8 @@ def _pick_prompt(ix, cards, families, line_keys, selected, query):
         return ("One card carries this code in the index. Confirm name, art and language "
                 "with the user before any price.")
     if len(families) == 1:
-        return ("Pick a version: %d versions of %s. Ask the user which one (1-%d or slug) "
-                "before any price." % (n, cards[0]["c"], n))
+        return ("Pick a version: %d versions of %s. Ask the user which one (1-%d or slug): "
+                "no single price before the version is picked." % (n, cards[0]["c"], n))
     if len(line_keys) > 1:
         return ("Pick a card: %d cards in %d collections carry the code \"%s\". Ask which "
                 "collection or character (or use --line)." % (n, len(line_keys), query))
@@ -949,10 +989,11 @@ def _version_tag(d):
             tag = "reprint of %s %s" % (vo["code"], vo.get("name") or "")
         return tag.strip()
     if not d.get("base"):
-        return "version (base print not in the index)"
+        return "version (base version not in the index)"
     if d.get("other_versions"):
-        return "BASE (%d other version%s)" % (d["other_versions"],
-                                              "" if d["other_versions"] == 1 else "s")
+        # counted in the whole index: with --set or --line some are not listed below
+        return "BASE (%d other version%s in all sets)" % (
+            d["other_versions"], "" if d["other_versions"] == 1 else "s")
     return "BASE"
 
 
@@ -1684,7 +1725,7 @@ def score_card(ix, c, base, ctx):
         elif fit == "weak":
             score += 5
             hits["weak"] += 1
-            why.append("could be the \"%s\" print (not labelled in the index)" % info["text"])
+            why.append("could be the \"%s\" version (not labelled in the index)" % info["text"])
     nonbase = [k for k in variants if k in NONBASE_KEYS]
     if nonbase and ix.is_base(c) and not scored_any:
         score -= 10
@@ -1713,7 +1754,7 @@ def score_card(ix, c, base, ctx):
     if c.get("d") and several and not ctx["events"] and not any(
             k in variants for k in ("promo", "winner", "finalist", "serial")):
         score -= 3
-        flags.append("event or promo print, no such word in the text")
+        flags.append("event or promo version, no such word in the text")
     return score, why, flags, ev, hits
 
 
@@ -1742,6 +1783,10 @@ _LEVELS = ("low", "medium", "high")
 
 def _down(level):
     return _LEVELS[max(0, _LEVELS.index(level) - 1)]
+
+
+def _pages(n):
+    return "%d page%s" % (n, "" if n == 1 else "s")
 
 
 def _group_confidence(ix, group, ctx):
@@ -1824,7 +1869,7 @@ def _group_confidence(ix, group, ctx):
                     % group["suffix_card"]["g"])
     elif in_index <= 1:
         version = "single"
-        bits.append("Only one print of it in the index.")
+        bits.append("Only one version of it in the index.")
     else:
         # 3 points is the soft "event print, no event word" penalty: prints
         # within that margin fit the words just as well
@@ -1838,28 +1883,30 @@ def _group_confidence(ix, group, ctx):
         if not told and unlabelled:
             version = "open"
             bits.append("%d versions exist. The text says %s, which the index does not label "
-                        "on any print: not settled." % (in_index, ", ".join(unlabelled)))
+                        "on any version: %s to compare."
+                        % (in_index, ", ".join(unlabelled), _pages(in_index)))
         elif not told:
             version = "open"
             bits.append("%d versions exist and the text has no version word. A title with "
                         "no version word is often the base card, but sellers leave words "
-                        "out: not settled." % in_index)
+                        "out: %s to compare." % (in_index, _pages(in_index)))
         elif not any(x["hits"]["hard"] or x["hits"]["weak"] for x in fam_top):
             version = "open"
             bits.append("%d versions exist and the index labels none of them for the words "
-                        "in the text (%s): not settled." % (in_index, words))
+                        "in the text (%s): %s to compare." % (in_index, words, _pages(in_index)))
         elif len(fam_top) > 1 and not any(x["hits"]["hard"] for x in fam_top):
             version = "open"
             bits.append("%d of the %d versions could be it. The index does not label this "
-                        "kind of print (%s): not settled." % (len(fam_top), in_index, words))
+                        "kind of version (%s): %s to compare."
+                        % (len(fam_top), in_index, words, _pages(len(fam_top))))
         elif len(fam_top) == 1:
             version = "narrowed"
             bits.append("The words point to one version (%s). Confirm with the art."
                         % (fam_top[0]["card"].get("r") or fam_top[0]["card"]["g"]))
         else:
             version = "open"
-            bits.append("%d of the %d versions fit the words: not settled."
-                        % (len(fam_top), in_index))
+            bits.append("%d of the %d versions fit the words: %s to compare."
+                        % (len(fam_top), in_index, _pages(len(fam_top))))
     return OrderedDict([("card", card), ("version", version), ("note", " ".join(bits))])
 
 
@@ -2014,7 +2061,7 @@ def _unknowns(ix, res, leftovers, groups):
                    and len(norm_code(x["raw"])) <= 4]
         if res["codes_not_in_index"]:
             out.append("The code %s is not in the index (generated %s): newer set, a card "
-                       "with no Japanese print, or a misread code."
+                       "with no Japanese release, or a misread code."
                        % (", ".join(res["codes_not_in_index"]),
                           ix.meta.get("generated") or "date unknown"))
         elif numbers:
@@ -2035,9 +2082,10 @@ def _unknowns(ix, res, leftovers, groups):
     elif conf["version"] in ("open", "narrowed"):
         out.append("Which version it is: " + (
             "narrowed by the words, to confirm with the art."
-            if conf["version"] == "narrowed" else "not settled, ask or look at the photo."))
+            if conf["version"] == "narrowed"
+            else "open. Ask the user, or compare the pages with the photo."))
     if "manga" in hints["variants"] or "parallel" in hints["variants"]:
-        out.append("Which print is the manga or the alt art: the index names versions "
+        out.append("Which version is the manga or the alt art: the index names versions "
                    "Parallel N and does not label the art. Compare the pages with the photo.")
     if "wanted" in hints["variants"]:
         out.append("Wanted poster art is not labelled in the index either.")
@@ -2050,7 +2098,7 @@ def _unknowns(ix, res, leftovers, groups):
     cannot = (
         ("signed", "Signature (\"%s\"): printed on the card or signed by hand, the index "
                    "cannot tell."),
-        ("stamp", "Stamp (\"%s\"): stamped prints are not labelled in the index."),
+        ("stamp", "Stamp (\"%s\"): stamped versions are not labelled in the index."),
         ("error", "Print error (\"%s\"): not something the index records."),
         ("sealed", "Sealed (\"%s\"): said by the seller, to check on the photo."),
         ("judge", "Judge card (\"%s\"): not labelled in the index."))
@@ -2070,7 +2118,7 @@ def _unknowns(ix, res, leftovers, groups):
             out.append("Language of the card: not stated. The text is written in Japanese, "
                        "which suggests a Japanese card but does not prove it.")
         else:
-            out.append("Language of the card: not stated. Japanese and English prints of "
+            out.append("Language of the card: not stated. Japanese and English cards of "
                        "one code sell at different prices.")
     elif stated[0] != "Japanese" and modern:
         out.append("The card is said to be %s. The index lists the Japanese release: the "
@@ -2107,7 +2155,7 @@ def _next_step(res):
                 "Then get the prices: prices.py for an English card, bounty-japan for a "
                 "Japanese card, links.py for sold prices and listings.")
     return ("Show the candidates, ask the user which one it is, then run: code <slug> to "
-            "lock it. No price before that.")
+            "lock it. There is no single price before the version is picked.")
 
 
 def render_parse(ix, res):
@@ -2453,6 +2501,7 @@ def build_parser():
                     "before any price. Offline, on the Bountypedia card index. Unofficial.",
         epilog="Examples: cardid.py code OP05-119 | cardid.py search \"shanks\" --era modern | "
                "cardid.py parse \"One Piece OP05-119 Luffy SEC Manga PSA 10 Japanese\" | "
+               "cardid.py parse --file listing.txt | "
                "cardid.py set optcg/op-05 | cardid.py stats")
     p.add_argument("--version", action="version", version="cardid.py " + VERSION)
     sub = p.add_subparsers(dest="command", metavar="command")
@@ -2479,7 +2528,7 @@ def build_parser():
     s.add_argument("--line", help="keep one collection (line slug)")
     s.add_argument("--limit", type=int, default=20, help="rows shown (default 20)")
     s.add_argument("--all-versions", action="store_true",
-                   help="one row per print instead of one row per card")
+                   help="one row per version instead of one row per card")
 
     a = sub.add_parser("parse", parents=[common],
                        help="read a marketplace listing title",
@@ -2487,8 +2536,11 @@ def build_parser():
                                    "collection) from messy English or Japanese text and "
                                    "rank the cards that fit. Text from the arguments, from "
                                    "--file, or from standard input when the text is \"-\".")
-    a.add_argument("text", nargs="*", help="the listing title or text (\"-\" reads stdin)")
-    a.add_argument("--file", help="read the text from a UTF-8 file")
+    a.add_argument("text", nargs="*",
+                   help="the listing title or text (\"-\" reads standard input as UTF-8)")
+    a.add_argument("--file", metavar="PATH",
+                   help="read the text from a UTF-8 file. Use it for long or Japanese text, "
+                        "and in PowerShell or cmd, which have no \"<\" to feed a file")
     a.add_argument("--era", choices=ERAS, help="keep one era")
     a.add_argument("--line", help="the collection, when the user already knows it")
     a.add_argument("--limit", type=int, default=10, help="candidates shown per code (default 10)")
@@ -2506,21 +2558,59 @@ def build_parser():
     return p
 
 
+def _read_stdin():
+    """Standard input read as bytes and decoded as UTF-8, never through the
+    console code page (which turns Japanese text into question marks)."""
+    stream = sys.stdin
+    try:
+        if stream is None or stream.isatty():
+            raise ToolError("Give the listing text, or write it to a UTF-8 file and use "
+                            "--file <path>.")
+    except (AttributeError, ValueError):
+        raise ToolError("Standard input cannot be read here. Write the text to a UTF-8 file "
+                        "and use --file <path>.")
+    try:
+        data = stream.buffer.read() if hasattr(stream, "buffer") else stream.read()
+    except (OSError, ValueError) as exc:
+        raise ToolError("Cannot read standard input (%s). Write the text to a UTF-8 file and "
+                        "use --file <path>." % exc)
+    if isinstance(data, bytes):
+        data = data.decode("utf-8-sig", "replace")
+    return data
+
+
+def _read_file(name):
+    """The text of a UTF-8 file (a byte order mark is allowed)."""
+    path = _user_path(name)
+    try:
+        with open(str(path), "rb") as fh:
+            data = fh.read()
+    except OSError as exc:
+        reason = exc.strerror or exc.__class__.__name__
+        raise ToolError("Cannot read the file %s: %s." % (name, reason))
+    try:
+        if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            # Windows PowerShell 5.1 writes "text > file" as UTF-16 with a byte order mark
+            return data.decode("utf-16")
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ToolError("The file %s is not UTF-8 text. Save it as UTF-8 and run the "
+                        "command again." % name)
+
+
 def _read_text(args):
-    if getattr(args, "file", None):
-        try:
-            with open(args.file, "r", encoding="utf-8-sig") as fh:
-                return fh.read()
-        except OSError as exc:
-            raise ToolError("Cannot read %s: %s" % (args.file, exc))
     words = list(args.text or [])
+    name = getattr(args, "file", None)
+    if name is not None:
+        if words:
+            raise ToolError("Give the listing text or --file, not both.")
+        if name == "-":
+            return _read_stdin()
+        if not name.strip():
+            raise ToolError("--file needs the path of a UTF-8 text file.")
+        return _read_file(name)
     if not words or words == ["-"]:
-        if sys.stdin is None or sys.stdin.isatty():
-            raise ToolError("Give the listing text, or pipe it in and use \"-\".")
-        data = sys.stdin.buffer.read() if hasattr(sys.stdin, "buffer") else sys.stdin.read()
-        if isinstance(data, bytes):
-            data = data.decode("utf-8-sig", "replace")
-        return data
+        return _read_stdin()
     return " ".join(words)
 
 
@@ -2583,10 +2673,28 @@ def main(argv=None):
     try:
         code, text = run(argv)
     except ToolError as exc:
-        sys.stderr.write("error: %s\n" % exc)
+        _say_error(str(exc))
         return EXIT_ERROR
-    sys.stdout.write(text + "\n")
+    except KeyboardInterrupt:
+        _say_error("stopped.")
+        return EXIT_ERROR
+    except Exception as exc:        # never end in a traceback: one plain line instead
+        _say_error("unexpected failure (%s: %s). Nothing was assumed. Run the command again; "
+                   "if it fails the same way, report it." % (exc.__class__.__name__, exc))
+        return EXIT_ERROR
+    try:
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        return EXIT_ERROR           # the reader closed the pipe
     return code
+
+
+def _say_error(text):
+    try:
+        sys.stderr.write("error: %s\n" % text)
+    except (OSError, ValueError):
+        pass
 
 
 if __name__ == "__main__":

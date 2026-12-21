@@ -32,16 +32,34 @@ Rules
   asks for a flag. It does not guess.
   Network: none, except one optional file, the ECB daily reference rates, when a
   conversion is needed and no --fx is given. Cached 20 hours. --offline uses the
-  cache only.
+  cache only. Timeout 10 seconds (env BOUNTY_TIMEOUT, in seconds).
+
+Cache folder
+  BOUNTY_CACHE if set, else ~/.cache/bounty-skill. When that folder cannot be
+  written, bounty-skill in the system temp folder. When none can be written, the
+  tool runs with no cache and prints one note line. A read never creates a folder.
+
+Exit codes
+  0 done. 2 a refused input: one line that starts with "STOP:" (a missing number
+  also says which flag to give); also no command, a file that is not usable and an
+  unexpected error, each in one STOP line. 3 the site refused (HTTP 403 or 429, a challenge
+  page). 4 --offline and the file is not in the cache. 5 the network or the
+  sandbox blocks the host. landed prints what it knows and exits 2 when a duty
+  or VAT rate is missing. compare prints the venues it could compute and exits 4
+  or 5 when the rate file could not be had.
 
 Standard library only. Python 3.8+.
 """
 
 import argparse
 import datetime as _dt
+import errno
 import json
 import os
+import socket
+import ssl
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -54,7 +72,9 @@ getcontext().prec = 34
 
 VERSION = "0.1"
 UA = "bounty-skill/0.1 (+https://bountypedia.com)"
-TIMEOUT = 30
+TIMEOUT = 10  # seconds; env BOUNTY_TIMEOUT changes it
+ECB_HOST = "www.ecb.europa.eu"
+SOURCE_HOSTS = (ECB_HOST,)
 ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 ECB_CACHE_NAME = "ecb-eurofxref-daily.xml"
 ECB_TTL_HOURS = 20
@@ -71,15 +91,43 @@ ONE = Decimal(1)
 # --------------------------------------------------------------------------- errors
 
 class CostError(Exception):
-    """Wrong or impossible input. Exit code 1."""
+    """Wrong or impossible input: a refused input. Exit code 2."""
+    exit_code = 2
+    kind = "refused_input"
 
 
 class MissingInput(CostError):
     """A number the tool refuses to guess. Exit code 2."""
+    exit_code = 2
+    kind = "missing_input"
 
 
 class NetStop(CostError):
-    """The network said no (403, 429, challenge page). Never worked around."""
+    """The site said no (403, 429, challenge page). Never worked around. Exit code 3."""
+    exit_code = 3
+    kind = "site_refused"
+
+
+class CacheMiss(CostError):
+    """--offline and the file is not in the cache. Exit code 4."""
+    exit_code = 4
+    kind = "not_in_cache"
+
+
+class NoNetwork(CostError):
+    """The network or the sandbox blocks the host. Exit code 5."""
+    exit_code = 5
+    kind = "network_blocked"
+
+    def __init__(self, message, detail=None):
+        CostError.__init__(self, message)
+        self.detail = detail
+
+
+def blocked_sentence(host):
+    """The fixed stop line of the three network tools, with the hosts this tool reads."""
+    return "The sandbox or the network blocks %s. Allow %s, or run with --offline, or give --fx." % (
+        host, ", ".join(SOURCE_HOSTS))
 
 
 # --------------------------------------------------------------------------- numbers
@@ -673,10 +721,186 @@ def run_breakeven(fees, args, today):
 
 # --------------------------------------------------------------------------- network (one door)
 
-def cache_dir():
+def home_dir():
+    """The home folder, or None when the system cannot say (no HOME, no passwd entry)."""
+    try:
+        return Path.home()
+    except (RuntimeError, KeyError, OSError):
+        return None
+
+
+def temp_cache_dir():
+    """The fallback cache folder: bounty-skill in the system temp folder, or None.
+
+    When no temp folder can be written, Python offers the current folder: that is
+    the user's project, so it is not used.
+    """
+    try:
+        temp = Path(tempfile.gettempdir())
+        if temp.resolve() == Path.cwd().resolve():
+            return None
+        return temp / "bounty-skill"
+    except (OSError, RuntimeError):
+        return None
+
+
+def cache_dirs():
+    """Cache folders in order of preference. Nothing is created here."""
+    folders = []
     root = os.environ.get("BOUNTY_CACHE")
-    path = Path(root) if root else Path.home() / ".cache" / "bounty-skill"
-    return path
+    if root:
+        folders.append(Path(root))
+    else:
+        home = home_dir()
+        if home is not None:
+            folders.append(home / ".cache" / "bounty-skill")
+    temp = temp_cache_dir()
+    if temp is not None and temp not in folders:
+        folders.append(temp)
+    return folders
+
+
+def can_write(folder):
+    """True when this folder could be written: it is a folder this user may write, or the
+    nearest folder above it that exists is one. Nothing is created."""
+    path = Path(folder)
+    try:
+        while not path.exists():
+            if path.parent == path:
+                return False
+            path = path.parent
+        return path.is_dir() and os.access(str(path), os.W_OK)
+    except OSError:
+        return False
+
+
+def read_dirs():
+    """The folders a cached file is read from. A folder named by BOUNTY_CACHE is read alone,
+    as in prices.py and japan.py, unless it cannot be written: then this tool writes in the
+    temp folder, and reads it too."""
+    folders = cache_dirs()
+    root = os.environ.get("BOUNTY_CACHE")
+    if root and folders and can_write(folders[0]):
+        return folders[:1]
+    return folders
+
+
+def cache_dir():
+    """The preferred cache folder (it may not exist yet), or None when no folder is known."""
+    folders = cache_dirs()
+    return folders[0] if folders else None
+
+
+def _owned_by_me(folder):
+    """The temp folder is shared on some systems: use it only when this user owns it."""
+    if not hasattr(os, "getuid"):
+        return True
+    try:
+        return folder.stat().st_uid == os.getuid()
+    except OSError:
+        return False
+
+
+def _trusted(folder):
+    temp = temp_cache_dir()
+    if temp is not None and folder == temp:
+        return _owned_by_me(folder)
+    return True
+
+
+def find_cached(cache_name):
+    """Path of a cached file in the first cache folder that holds it, or None. Never creates a folder."""
+    for folder in read_dirs():
+        target = folder / cache_name
+        try:
+            if target.is_file() and _trusted(folder):
+                return target
+        except OSError:
+            continue
+    return None
+
+
+_CACHE_STATE = {"key": None, "folder": None}
+
+
+def writable_cache_dir():
+    """The first cache folder that can be created and written, or None. Prints one note when none can."""
+    folders = cache_dirs()
+    key = tuple(f.as_posix() for f in folders)
+    if _CACHE_STATE["key"] == key:
+        return _CACHE_STATE["folder"]
+    _CACHE_STATE["key"] = key
+    _CACHE_STATE["folder"] = None
+    tried = []
+    for folder in folders:
+        tried.append(folder.as_posix())
+        try:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if not _trusted(folder):
+                continue
+            probe = folder / (".write-test-%d" % os.getpid())
+            probe.write_bytes(b"")
+            probe.unlink()
+        except OSError:
+            continue
+        _CACHE_STATE["folder"] = folder
+        return folder
+    print("Note: no cache folder can be written (tried: %s). Running with no cache. "
+          "Set BOUNTY_CACHE to a folder you can write." % ("; ".join(tried) or "none known"), file=sys.stderr)
+    return None
+
+
+def timeout_seconds():
+    """10 seconds, or BOUNTY_TIMEOUT when it is a number above zero. Anything else is ignored."""
+    raw = os.environ.get("BOUNTY_TIMEOUT")
+    if raw:
+        try:
+            value = float(raw.strip())
+        except ValueError:
+            return TIMEOUT
+        if value > 0 and value == value and value != float("inf"):
+            return value
+    return TIMEOUT
+
+
+_BLOCKED_ERRNOS = set(code for code in (
+    getattr(errno, "ECONNREFUSED", None), getattr(errno, "ENETUNREACH", None),
+    getattr(errno, "EHOSTUNREACH", None), getattr(errno, "EACCES", None), getattr(errno, "EPERM", None),
+    getattr(errno, "ETIMEDOUT", None),
+    10013, 10051, 10060, 10061, 10065,  # Windows: access denied, network or host unreachable, timeout, refused
+) if code is not None)
+
+
+def blocked_kind(exc):
+    """'timeout', 'blocked' or None: does this error mean the network or a sandbox stops the host?"""
+    reason = getattr(exc, "reason", None)
+    for item in (exc, reason):
+        if item is None or isinstance(item, str):
+            continue
+        if isinstance(item, ssl.SSLError):
+            return None  # a certificate problem is not a blocked host, even with errno 1
+        if isinstance(item, (socket.timeout, TimeoutError)):
+            return "timeout"
+        if isinstance(item, (socket.gaierror, ConnectionRefusedError)):
+            return "blocked"
+        if isinstance(item, OSError) and getattr(item, "errno", None) in _BLOCKED_ERRNOS:
+            return "timeout" if item.errno in (getattr(errno, "ETIMEDOUT", -1), 10060) else "blocked"
+    text = ("%s %s" % (exc, reason or "")).lower()
+    if "timed out" in text:
+        return "timeout"
+    if "tunnel connection failed" in text or "name or service not known" in text \
+            or "nodename nor servname" in text or "getaddrinfo failed" in text \
+            or "temporary failure in name resolution" in text:
+        return "blocked"
+    return None
+
+
+def _try_write(path, data):
+    try:
+        path.write_bytes(data)
+        return True
+    except OSError:
+        return False
 
 
 def http_get(url, cache_name, ttl_hours, offline=False, min_interval=1.0, validate=None):
@@ -686,32 +910,42 @@ def http_get(url, cache_name, ttl_hours, offline=False, min_interval=1.0, valida
     between requests to one host, one retry at most, and a full stop on 403,
     429 or a challenge page. --offline reads the cache only. validate(body) is
     called before the cache is written: when it raises, nothing is cached.
+    A read never creates a folder. When no cache folder can be written, the
+    tool runs with no cache.
     """
-    folder = cache_dir()
-    target = folder / cache_name
-    if target.exists():
-        age_h = (time.time() - target.stat().st_mtime) / 3600.0
-        if offline or age_h < ttl_hours:
-            return target.read_bytes(), {"from_cache": True, "age_hours": round(age_h, 1), "path": target.as_posix()}
-    if offline:
-        raise CostError(
-            "--offline: no cached copy of %s in %s. Run once without --offline, or give the rate with --fx."
-            % (url, folder.as_posix())
-        )
     host = urllib.parse.urlparse(url).netloc
-    folder.mkdir(parents=True, exist_ok=True)
-    stamp = folder / (".last-request-" + host.replace(":", "_"))
-    if stamp.exists():
-        wait = min_interval - (time.time() - stamp.stat().st_mtime)
+    cached = find_cached(cache_name)
+    if cached is not None:
+        try:
+            age_h = (time.time() - cached.stat().st_mtime) / 3600.0
+            if offline or age_h < ttl_hours:
+                return cached.read_bytes(), {"from_cache": True, "age_hours": round(age_h, 1),
+                                             "path": cached.as_posix()}
+        except OSError:
+            pass
+    if offline:
+        raise CacheMiss(
+            "--offline: no cached copy of %s in %s. Run once without --offline, or give the rate with --fx."
+            % (url, "; ".join(f.as_posix() for f in cache_dirs()) or "no cache folder")
+        )
+    folder = writable_cache_dir()
+    stamp = folder / (".last-request-" + host.replace(":", "_")) if folder is not None else None
+    if stamp is not None:
+        try:
+            wait = min_interval - (time.time() - stamp.stat().st_mtime)
+        except OSError:
+            wait = 0
         if 0 < wait <= min_interval:
             time.sleep(wait)
     body = None
     problem = None
+    blocked = None
     for attempt in (1, 2):
-        stamp.write_text(str(time.time()), encoding="utf-8")
+        if stamp is not None:
+            _try_write(stamp, str(time.time()).encode("utf-8"))
         request = urllib.request.Request(url, headers={"User-Agent": UA})
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            with urllib.request.urlopen(request, timeout=timeout_seconds()) as response:
                 body = response.read()
             break
         except urllib.error.HTTPError as exc:
@@ -721,22 +955,31 @@ def http_get(url, cache_name, ttl_hours, offline=False, min_interval=1.0, valida
                     % (host, exc.code)
                 )
             problem = "HTTP %d" % exc.code
+            blocked = None
             if exc.code < 500:
                 break
         except (urllib.error.URLError, OSError) as exc:
-            problem = str(getattr(exc, "reason", exc))
+            problem = " ".join(str(getattr(exc, "reason", exc)).split())
+            blocked = blocked_kind(exc)
+            if blocked:
+                # a refused tunnel, a name that does not resolve, a refused connection, a timeout:
+                # a second try gives the same answer and costs one more wait, as in prices.py and japan.py
+                break
         if attempt == 1:
             time.sleep(max(min_interval, 1.0))
     if body is None:
-        raise CostError("could not fetch %s (%s). Give the number by hand (--fx) or try again later. "
-                        "In a sandbox with no network, allow the host www.ecb.europa.eu." % (url, problem))
+        if blocked:
+            raise NoNetwork(blocked_sentence(host), detail=problem)
+        raise CostError("could not fetch %s (%s). Give the number by hand (--fx) or try again later."
+                        % (url, problem))
     head = body[:2000].lower()
     if b"just a moment" in head or b"captcha" in head or b"attention required" in head:
         raise NetStop("%s answered with a challenge page. The tool stops here. Give the number by hand (--fx)." % host)
     if validate is not None:
         validate(body)
-    target.write_bytes(body)
-    return body, {"from_cache": False, "age_hours": 0.0, "path": target.as_posix()}
+    if folder is not None and _try_write(folder / cache_name, body):
+        return body, {"from_cache": False, "age_hours": 0.0, "path": (folder / cache_name).as_posix()}
+    return body, {"from_cache": False, "age_hours": 0.0, "path": None}
 
 
 def parse_ecb(body):
@@ -773,6 +1016,7 @@ class Fx(object):
         self.offline = offline
         self.today = today or _dt.date.today()
         self._ecb = None
+        self._ecb_error = None
         self.used = {}
         self.warnings = []
         for item in pairs or []:
@@ -800,17 +1044,27 @@ class Fx(object):
         self.user[(left[:3], left[3:])] = value
 
     def _load_ecb(self):
+        if self._ecb is None and self._ecb_error is not None:
+            raise self._ecb_error  # one failed attempt per run, not one per venue
         if self._ecb is None:
             try:
                 body, info = http_get(ECB_URL, ECB_CACHE_NAME, ECB_TTL_HOURS, offline=self.offline,
                                       validate=parse_ecb)
-            except NetStop:
+            except (NetStop, CacheMiss) as exc:
+                self._ecb_error = exc
                 raise
             except CostError as exc:
-                old_copy = cache_dir() / ECB_CACHE_NAME
-                if self.offline or not old_copy.exists():
+                old_copy = find_cached(ECB_CACHE_NAME)
+                body = None
+                if not self.offline and old_copy is not None:
+                    try:
+                        body = old_copy.read_bytes()
+                    except OSError:
+                        body = None
+                if body is None:
+                    self._ecb_error = exc
                     raise
-                body, info = old_copy.read_bytes(), {"from_cache": True}
+                info = {"from_cache": True, "path": old_copy.as_posix()}
                 self.warnings.append("The ECB file could not be refreshed (%s). The cached copy is used." % exc)
             date, rates = parse_ecb(body)
             self._ecb = (date, rates, info)
@@ -837,6 +1091,11 @@ class Fx(object):
             date, rates, _info = self._load_ecb()
         except NetStop:
             raise
+        except NoNetwork as exc:
+            raise NoNetwork("%s A %s to %s rate is needed: --fx %s/%s=RATE." % (exc, src, dst, src, dst),
+                            detail=exc.detail)
+        except CacheMiss as exc:
+            raise CacheMiss("%s A %s to %s rate is needed: --fx %s/%s=RATE." % (exc, src, dst, src, dst))
         except CostError as exc:
             raise MissingInput(
                 "A %s to %s rate is needed and none is available (%s). Give --fx %s/%s=RATE." % (src, dst, exc, src, dst))
@@ -904,6 +1163,7 @@ def run_compare(fees, args, today):
     price_at_raw = parse_assignments(args.price_at, "money")
     rate_at_raw = parse_assignments(args.fee_rate_at, "rate")
     rows, failed, stale_src = [], [], []
+    net_code = 0
     seen = set()
     resolved = []
     for name in names:
@@ -938,9 +1198,11 @@ def run_compare(fees, args, today):
                                 flag="--fee-rate-at %s=RATE" % vid)
             net = net_of(sale, ship_cost, other)
             net_show = net * fx.rate(cur, show)
-        except MissingInput as exc:
+        except (MissingInput, CacheMiss, NoNetwork) as exc:
             failed.append({"venue": vid, "venue_name": venue["name"], "currency": cur, "reason": str(exc),
                            "good_for": venue.get("good_for")})
+            if isinstance(exc, (CacheMiss, NoNetwork)) and not net_code:
+                net_code = exc.exit_code  # the ranking is printed, and the exit code says why a row is missing
             continue
         row = {
             "venue": vid, "venue_name": venue["name"], "currency": cur,
@@ -1002,7 +1264,7 @@ def run_compare(fees, args, today):
         "warnings": warnings,
         "disclaimer": DISCLAIMER,
     }
-    return result, 0
+    return result, net_code
 
 
 # --------------------------------------------------------------------------- landed cost
@@ -1771,6 +2033,16 @@ def json_default(value):
     raise TypeError("cannot serialise %r" % (value,))
 
 
+class Parser(argparse.ArgumentParser):
+    """argparse with a one-line stop: 'STOP: ...' on stderr, exit code 2."""
+
+    def error(self, message):
+        text = " ".join(str(message).split()).rstrip(".")
+        sys.stderr.write("STOP: %s. Run 'python costs.py%s --help' to see the flags.\n"
+                         % (text, self.prog[len("costs.py"):] if self.prog.startswith("costs.py") else ""))
+        sys.exit(2)
+
+
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--json", action="store_true", help="machine output")
@@ -1796,7 +2068,7 @@ def build_parser():
     one.add_argument("--fee-fixed", type=money_arg, metavar="N", help="an extra fixed fee per sale")
     one.add_argument("--include-payout", action="store_true", help="count per-withdrawal fees once")
 
-    parser = argparse.ArgumentParser(
+    parser = Parser(
         prog="costs.py",
         description="bounty-net %s: net proceeds, break-even and landed cost for trading card sales. "
                     "Arithmetic on dated, sourced tables. Nothing is bought or sold." % VERSION)
@@ -1848,18 +2120,39 @@ def build_parser():
     return parser
 
 
+def utf8_streams():
+    """Print UTF-8 on every system, whatever the console code page."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
+def one_line(text):
+    return " ".join(str(text).split())
+
+
 def main(argv=None):
+    """Run one command. Never ends in a traceback: an unexpected error is one STOP line, exit 2."""
+    utf8_streams()
+    try:
+        return _main(argv)
+    except Exception as exc:  # a bug or an error type nobody expected: still one plain line
+        first = str(exc).splitlines()[0] if str(exc) else "no detail"
+        print("STOP: costs.py met an unexpected error (%s: %s). Nothing was computed."
+              % (type(exc).__name__, first), file=sys.stderr)
+        return 2
+
+
+def _main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
     if not args.command:
-        parser.print_help()
-        return 1
+        print("STOP: give a command: net, compare, breakeven, landed, tables or fx. "
+              "Run 'python costs.py --help' to see them.", file=sys.stderr)
+        return 2
     as_json = getattr(args, "json", False)
-    for stream in (sys.stdout, sys.stderr):
-        try:
-            stream.reconfigure(errors="backslashreplace")
-        except (AttributeError, ValueError):
-            pass
     try:
         if args.command == "landed" and (args.items < 1 or args.item_types < 1):
             raise CostError("--items and --item-types must be 1 or more.")
@@ -1871,22 +2164,32 @@ def main(argv=None):
         result, code = RUN[args.command](fees, args, today)
     except MissingInput as exc:
         if as_json:
-            print(json.dumps({"command": args.command, "error": "missing_input", "ask_the_user": str(exc)}, indent=2))
+            print(json.dumps({"command": args.command, "error": "missing_input", "ask_the_user": one_line(exc),
+                              "kind": exc.kind, "exit_code": exc.exit_code}, indent=2, ensure_ascii=False))
         else:
-            print("MISSING INPUT: %s" % exc, file=sys.stderr)
-        return 2
+            print("STOP: MISSING INPUT: %s" % one_line(exc), file=sys.stderr)
+        return exc.exit_code
     except CostError as exc:
         if as_json:
-            print(json.dumps({"command": args.command, "error": "stopped", "message": str(exc)}, indent=2))
+            out = {"command": args.command, "error": "stopped", "message": one_line(exc),
+                   "kind": exc.kind, "exit_code": exc.exit_code}
+            if getattr(exc, "detail", None):
+                out["detail"] = exc.detail
+            print(json.dumps(out, indent=2, ensure_ascii=False))
         else:
-            print("STOP: %s" % exc, file=sys.stderr)
-        return 1
+            print("STOP: %s" % one_line(exc), file=sys.stderr)
+        return exc.exit_code
     if as_json:
-        print(json.dumps(result, indent=2, default=json_default))
+        print(json.dumps(result, indent=2, default=json_default, ensure_ascii=False))
     else:
         print(TEXT[args.command](result))
     return code
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    utf8_streams()
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print("STOP: interrupted.", file=sys.stderr)
+        sys.exit(2)

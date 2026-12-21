@@ -23,10 +23,14 @@ Standard library only. Python 3.8+. Unofficial fan-made tool. Not financial advi
 import argparse
 import datetime as dt
 import email.utils
+import http.client
 import json
+import math
 import os
 import re
+import socket
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -37,7 +41,7 @@ from urllib.parse import urlparse
 
 VERSION = "0.1"
 USER_AGENT = "bounty-skill/0.1 (+https://bountypedia.com)"
-TIMEOUT = 30  # seconds
+TIMEOUT = 10  # seconds for one request; BOUNTY_TIMEOUT (a number of seconds) changes it
 TTL_DAILY = 20 * 3600  # daily files: 20 hours
 TTL_SHORT = 3600  # last-updated.txt
 MIN_GAP = 1.0  # seconds between two requests to the same host
@@ -98,7 +102,81 @@ class NoNetwork(ToolError):
     exit_code = 5
 
 
+class SourceError(ToolError):
+    """The source answered, but not with usable data: HTTP 404 or 5xx, an HTML page, a damaged file.
+
+    Exit code 2, as in japan.py and costs.py: 3 is kept for a refusal by the site itself."""
+    exit_code = 2
+
+
+# Exit codes, the same in prices.py, japan.py and costs.py:
+#   0 done; 2 a refused input, no command, a source that served no usable data, or an unexpected
+#   error (one line that starts with STOP:); 3 the site itself refused (HTTP 401, 403 or 429, a
+#   challenge page); 4 --offline and the file is not in the cache; 5 the network or the sandbox
+#   blocks a host (a refused proxy tunnel, a name that does not resolve, a timeout, a refused
+#   connection).
+
 SOURCE_HOSTS = ("tcgcsv.com", "downloads.s3.cardmarket.com", "www.ecb.europa.eu")
+
+
+def blocked_sentence(host):
+    """The one stop line for a blocked host, worded the same in the three network tools."""
+    return "The sandbox or the network blocks {}. Allow {}, or run with --offline.".format(
+        host, ", ".join(SOURCE_HOSTS)
+    )
+
+
+def timeout_seconds():
+    """TIMEOUT, or BOUNTY_TIMEOUT when it holds a positive number of seconds. Anything else is ignored."""
+    raw = os.environ.get("BOUNTY_TIMEOUT")
+    if raw is None:
+        return TIMEOUT
+    try:
+        value = float(raw.strip())
+    except ValueError:
+        return TIMEOUT
+    if not math.isfinite(value) or value <= 0:
+        return TIMEOUT
+    return int(value) if value == int(value) else value
+
+
+DNS_WORDS = (
+    "getaddrinfo failed",
+    "name or service not known",
+    "nodename nor servname",
+    "temporary failure in name resolution",
+    "no address associated",
+    "name resolution",
+)
+REFUSED_WORDS = ("connection refused", "actively refused", "errno 111", "errno 10061", "winerror 10061")
+UNREACHABLE_WORDS = ("network is unreachable", "winerror 10051", "no route to host")
+
+
+def blocked_kind(err):
+    """'tunnel', 'dns', 'timeout', 'refused' or 'unreachable' when the network or a sandbox blocks the host.
+
+    None for any other network error (a certificate that cannot be checked, a connection reset...).
+    """
+    reason = getattr(err, "reason", None) if isinstance(err, urllib.error.URLError) else None
+    reason = err if reason is None else reason
+    if isinstance(reason, socket.gaierror):
+        return "dns"
+    if isinstance(reason, (socket.timeout, TimeoutError)):
+        return "timeout"
+    if isinstance(reason, ConnectionRefusedError):
+        return "refused"
+    text = str(reason).lower()
+    if "tunnel connection failed" in text:
+        return "tunnel"
+    if "timed out" in text:
+        return "timeout"
+    if any(w in text for w in DNS_WORDS):
+        return "dns"
+    if any(w in text for w in REFUSED_WORDS):
+        return "refused"
+    if any(w in text for w in UNREACHABLE_WORDS):
+        return "unreachable"
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -222,10 +300,63 @@ def fmt_dt(d):
 # --------------------------------------------------------------------------
 # network + cache
 # --------------------------------------------------------------------------
+def home_dir():
+    """The home folder, or None where the system defines none (no HOME, no passwd entry, a bare service)."""
+    try:
+        return Path.home()
+    except (RuntimeError, KeyError, OSError):
+        return None
+
+
+def owned_by_me(folder):
+    """False when, on a system with user ids, another user owns this folder.
+
+    The temp folder is shared by every user of the machine: a 'bounty-skill' folder made there
+    by someone else could hold a planted price file. A folder that does not exist yet is fine:
+    this run makes it. On Windows there is no user id to compare and the answer is True."""
+    getuid = getattr(os, "getuid", None)
+    if getuid is None:
+        return True
+    try:
+        st = os.stat(str(folder))
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return st.st_uid == getuid()
+
+
+def fallback_cache_root():
+    """Second place for the cache: <temp folder>/bounty-skill/price.
+
+    None when there is no temp folder, when the temp folder Python offers is the current folder
+    (the user's project: nothing is written there), or when another user owns <temp>/bounty-skill."""
+    try:
+        temp = Path(tempfile.gettempdir())
+    except (OSError, RuntimeError, KeyError):
+        return None
+    try:
+        if temp.resolve() == Path.cwd().resolve():
+            return None
+    except (OSError, RuntimeError):
+        return None
+    base = temp / "bounty-skill"
+    if not owned_by_me(base):
+        return None
+    return base / "price"
+
+
 def cache_root():
+    """The cache folder this tool prefers, or None when no folder is known at all (no BOUNTY_CACHE,
+    no home folder, no temp folder): the tool then runs with no cache. Never creates a folder: a
+    folder is made only when a file is saved."""
     base = os.environ.get("BOUNTY_CACHE")
-    root = Path(base) if base else Path.home() / ".cache" / "bounty-skill"
-    return root / "price"
+    if base:
+        return Path(base) / "price"
+    home = home_dir()
+    if home is not None:
+        return home / ".cache" / "bounty-skill" / "price"
+    return fallback_cache_root()
 
 
 def cache_name(url):
@@ -241,21 +372,91 @@ class Net(object):
 
     def __init__(self, offline=False, root=None):
         self.offline = offline
-        self.root = Path(root) if root else cache_root()
+        self.root = Path(root) if root else cache_root()  # None: no folder is known, no cache
         self.requests = []  # urls fetched over the network in this run
         self.notes = []
         self._last = {}
         self._stale_hosts = set()
         self._cache_warned = False
+        self._write_root = None  # the folder this run could save files in
+        self._no_cache = False  # True once no folder at all could be written
+        # reads look in the temp folder too only when nobody named the folder (no root, no BOUNTY_CACHE)
+        self._fallback_reads = root is None and not os.environ.get("BOUNTY_CACHE")
 
     # -- cache ------------------------------------------------------------
+    def read_root(self):
+        """The folder cache reads come from. Never creates a folder.
+
+        The folder this run saved files in; else the preferred folder when it exists; else, when no
+        folder was named, the fallback under the temp folder, where an earlier run may have saved them.
+        """
+        if self._write_root is not None:
+            return self._write_root
+        try:
+            if self.root is not None and self.root.is_dir():
+                return self.root
+        except OSError:
+            pass
+        fb = fallback_cache_root() if self._fallback_reads else None
+        try:
+            if fb is not None and fb != self.root and fb.is_dir():
+                return fb
+        except OSError:
+            pass
+        return self.root
+
+    def _save(self, writer):
+        """Call writer(folder) in the first cache folder that can be written. Returns that folder or None."""
+        if self._no_cache:
+            return None
+        tried = []
+        last = None
+        for folder in (self._write_root, self.root, fallback_cache_root()):
+            if folder is None or folder in tried:
+                continue
+            tried.append(folder)
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                writer(folder)
+            except OSError as e:
+                last = e
+                continue
+            self._write_root = folder
+            return folder
+        self._no_cache = True
+        if not self._cache_warned:
+            self._cache_warned = True
+            if self.root is None and not tried:
+                self.notes.append(
+                    "No cache folder is known (no BOUNTY_CACHE, no home folder, no temp folder): nothing was "
+                    "saved, so the next run downloads the files again. Point BOUNTY_CACHE at a folder this agent "
+                    "can write."
+                )
+            else:
+                self.notes.append(
+                    "The cache folder {} cannot be written ({}), nor the one under the temp folder: nothing was saved, "
+                    "so the next run downloads the files again. Point BOUNTY_CACHE at a folder this agent can write.".format(
+                        self.root, last.__class__.__name__ if last else "no folder"
+                    )
+                )
+        return None
+
     def paths(self, url):
-        p = self.root / cache_name(url)
+        """(file, sidecar) in the folder reads come from, or (None, None) when no folder is known."""
+        base = self.read_root()
+        if base is None:
+            return None, None
+        p = base / cache_name(url)
         return p, p.with_name(p.name + ".meta.json")
 
     def read_meta(self, url):
         p, mp = self.paths(url)
-        if not p.exists():
+        if p is None:
+            return None
+        try:
+            if not p.is_file():
+                return None
+        except OSError:
             return None
         meta = {}
         if mp.exists():
@@ -294,7 +495,8 @@ class Net(object):
                 return p.read_bytes(), meta
         if self.offline:
             raise CacheMiss(
-                "{} is not in the cache ({}). Run once without --offline.".format(url, p)
+                "{} is not in the cache ({}). Run once without --offline.".format(
+                    url, p if p is not None else "no cache folder is known")
             )
         try:
             body, headers = self._fetch(url, expect)
@@ -317,46 +519,51 @@ class Net(object):
             "last_modified": headers.get("last-modified"),
             "etag": headers.get("etag"),
         }
-        try:
-            self.root.mkdir(parents=True, exist_ok=True)
-            tmp = p.with_name(p.name + ".tmp")
+        name = cache_name(url)
+
+        def write(folder):
+            target = folder / name
+            tmp = target.with_name(target.name + ".tmp")
             tmp.write_bytes(body)
-            os.replace(str(tmp), str(p))
-            mp.write_text(json.dumps(new_meta, indent=1), encoding="utf-8")
-        except OSError as e:
-            # a folder that cannot be written (read-only sandbox): the prices are still shown
-            if not self._cache_warned:
-                self._cache_warned = True
-                self.notes.append(
-                    "The cache folder {} cannot be written ({}): nothing was saved, so the next run downloads "
-                    "the files again. Point BOUNTY_CACHE at a folder this agent can write.".format(
-                        self.root, e.__class__.__name__
-                    )
-                )
+            os.replace(str(tmp), str(target))
+            target.with_name(target.name + ".meta.json").write_text(json.dumps(new_meta, indent=1), encoding="utf-8")
+
+        # a folder that cannot be written (read-only sandbox): the temp folder, else no cache; the prices are still shown
+        saved = self._save(write)
         new_meta.update(
-            {"path": str(p), "bytes": len(body), "age_hours": 0.0, "from_cache": False, "stale": False}
+            {
+                "path": str(saved / name) if saved is not None else "not saved: no cache folder",
+                "bytes": len(body),
+                "age_hours": 0.0,
+                "from_cache": False,
+                "stale": False,
+            }
         )
         return body, new_meta
 
     # -- network ----------------------------------------------------------
     def _throttle(self, host):
-        stamp = self.root / "_hosts.json"
+        base = self.read_root()
         seen = {}
         try:
-            seen = json.loads(stamp.read_text(encoding="utf-8"))
+            if base is not None:
+                seen = json.loads((base / "_hosts.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             seen = {}
-        last = max(float(seen.get(host, 0)), self._last.get(host, 0.0))
+        if not isinstance(seen, dict):
+            seen = {}
+        try:
+            before = float(seen.get(host, 0))
+        except (TypeError, ValueError):
+            before = 0.0
+        last = max(before, self._last.get(host, 0.0))
         wait = MIN_GAP - (time.time() - last)
         if 0 < wait <= MIN_GAP:
             time.sleep(wait)
         self._last[host] = time.time()
         seen[host] = self._last[host]
-        try:
-            self.root.mkdir(parents=True, exist_ok=True)
-            stamp.write_text(json.dumps(seen), encoding="utf-8")
-        except OSError:
-            pass
+        text = json.dumps(seen)
+        self._save(lambda folder: (folder / "_hosts.json").write_text(text, encoding="utf-8"))
 
     def _fetch(self, url, expect):
         host = urlparse(url).netloc
@@ -367,12 +574,13 @@ class Net(object):
                 )
             )
         last_err = None
+        timeout = timeout_seconds()
         for attempt in (1, 2):  # at most one retry
             self._throttle(host)
             self.requests.append(url)
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
             try:
-                with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
                     body = resp.read()
                     # header names are case-insensitive: a server may send 'last-modified'
                     headers = {str(k).lower(): v for k, v in resp.headers.items()}
@@ -384,9 +592,13 @@ class Net(object):
                         "or use --offline to read the cached copy.".format(host, e.code)
                     )
                 if e.code == 404:
-                    raise ToolError("{} answered HTTP 404 for {}".format(host, url))
+                    raise SourceError("{} answered HTTP 404 for {}".format(host, url))
                 last_err = "HTTP {}".format(e.code)
-            except (urllib.error.URLError, OSError) as e:
+            except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+                if blocked_kind(e):
+                    # a refused tunnel, a name that does not resolve, a timeout, a refused connection:
+                    # a second try gives the same answer, so stop at once
+                    raise NoNetwork(blocked_sentence(host))
                 last_err = "network error: {}".format(getattr(e, "reason", e))
             else:
                 check_body(body, expect, host)
@@ -400,7 +612,7 @@ class Net(object):
                 "network, allow these three hosts and run again: {}. cardid.py and links.py need no "
                 "network and still work.".format(host, last_err, ", ".join(SOURCE_HOSTS))
             )
-        raise ToolError("{} could not be read ({}).".format(host, last_err))
+        raise SourceError("{} could not be read ({}).".format(host, last_err))
 
 
 def check_body(body, expect, host):
@@ -413,11 +625,11 @@ def check_body(body, expect, host):
             raise SourceBlocked(
                 "{} served a challenge or block page instead of data. Stopping here and not working around it.".format(host)
             )
-        raise ToolError("{} served an HTML page instead of data.".format(host))
+        raise SourceError("{} served an HTML page instead of data.".format(host))
     if expect == "json" and not (head.startswith(b"{") or head.startswith(b"[")):
-        raise ToolError("{} did not serve JSON.".format(host))
+        raise SourceError("{} did not serve JSON.".format(host))
     if expect == "xml" and not head.startswith(b"<"):
-        raise ToolError("{} did not serve XML.".format(host))
+        raise SourceError("{} did not serve XML.".format(host))
 
 
 def load_json(net, url, ttl=TTL_DAILY):
@@ -425,7 +637,7 @@ def load_json(net, url, ttl=TTL_DAILY):
     try:
         return json.loads(body.decode("utf-8"), parse_float=Decimal), meta
     except ValueError:
-        raise ToolError("{} holds unreadable JSON ({}).".format(urlparse(url).netloc, meta.get("path")))
+        raise SourceError("{} holds unreadable JSON ({}).".format(urlparse(url).netloc, meta.get("path")))
 
 
 # --------------------------------------------------------------------------
@@ -482,20 +694,26 @@ def older_card_hint(raw):
         return ""
     lines = index.get("lines", {})
     names = []
+    listed = None  # the code as the card list writes it, for example C-A2 for a typed 'c a2'
     for c in index.get("cards", []):
         if re.sub(r"[^A-Z0-9]", "", str(c.get("c", "")).upper()) != want:
             continue
         info = lines.get(str(c.get("s", "")).split("/")[0]) or {}
         if info.get("era") == "vintage" and info.get("name") and info["name"] not in names:
             names.append(info["name"])
+            if listed is None and str(c.get("c", "")).strip():
+                listed = str(c.get("c")).strip()
     if not names:
         return ""
+    shown_code = listed or (raw or "").strip()
+    if re.search(r"\s", shown_code):
+        shown_code = '"{}"'.format(shown_code)
     shown = ", ".join(names[:3]) + (" and others" if len(names) > 3 else "")
     return (
         " The card list has this code under {}: a collection from before 2022, which the price files do not "
         "cover. There is no price row for it. Next: links.py card {} --lang jp, then the last sales the user "
         "brings back (links.py comps)."
-    ).format(shown, (raw or "").strip())
+    ).format(shown, shown_code)
 
 
 def normalize_set(raw):
@@ -521,11 +739,16 @@ def index_candidates():
     here = Path(__file__).resolve()
     if len(here.parents) >= 2:
         # <skills folder>/bounty/scripts/prices.py -> <skills folder>/bounty/data/
-        out.append(here.parents[1] / "data" / "cards-index.json")
-    try:
-        out.append(Path.home() / ".cache" / "bounty-skill" / "cards-index.json")
-    except RuntimeError:
-        pass  # no home folder in this environment: the copy inside the skill is enough
+        mine = here.parents[1] / "data" / "cards-index.json"
+        out.append(mine)
+        try:
+            if mine.is_file():
+                return out  # the copy next to the script is there: the home folder is not needed
+        except OSError:
+            pass
+    home = home_dir()
+    if home is not None:  # no home folder in this environment: skip that place
+        out.append(home / ".cache" / "bounty-skill" / "cards-index.json")
     return out
 
 
@@ -913,7 +1136,7 @@ def load_fx(net, override=None):
     """EUR based rates. Returns {'USD': Decimal, 'JPY': Decimal or None, 'date', 'source'} or None."""
     if override is not None:
         rate = parse_fx_override(override)
-        return {"USD": rate, "JPY": None, "date": utcnow().strftime("%Y-%m-%d"), "source": "user-supplied"}
+        return {"USD": rate, "JPY": None, "date": utcnow().strftime("%Y-%m-%d"), "source": "user-supplied", "rates": {"USD": rate}}
     try:
         body, meta = net.get(URL_ECB, expect="xml")
     except CacheMiss:
@@ -922,12 +1145,19 @@ def load_fx(net, override=None):
     m = re.search(r"time=['\"](\d{4}-\d{2}-\d{2})['\"]", text)
     rates = dict(re.findall(r"currency=['\"]([A-Z]{3})['\"]\s+rate=['\"]([0-9.]+)['\"]", text))
     if "USD" not in rates:
-        raise ToolError("The ECB file holds no USD rate.")
+        raise SourceError("The ECB file holds no USD rate.")
+    all_rates = {}
+    for k, v in rates.items():
+        try:
+            all_rates[k] = Decimal(v)
+        except InvalidOperation:
+            continue
     return {
         "USD": Decimal(rates["USD"]),
         "JPY": Decimal(rates["JPY"]) if "JPY" in rates else None,
         "date": m.group(1) if m else None,
         "source": "ECB euro reference rate",
+        "rates": all_rates,  # every currency of the file, units per 1 EUR
     }
 
 
@@ -1052,8 +1282,11 @@ def gather(net, code, extra_groups=(), want_tcg=True, want_cm=True):
                 skipped.append((g, "not in the cache (offline)"))
                 continue
             rows = tcg_rows_for(code, g, products, prices)
+            stamp = group_file_date(rmeta, g["abbr"], out["notes"])
+            for r in rows:
+                r["file_date"] = stamp  # the date of the price file this row comes from
             out["tcg_rows"].extend(rows)
-            out["tcg_dates"].append(group_file_date(rmeta, g["abbr"], out["notes"]))
+            out["tcg_dates"].append(stamp)
             out["groups_read"].append({"group": g["abbr"], "id": g["id"], "why": why, "printings": len(rows)})
             if rows and not out["name"]:
                 out["name"] = re.sub(r"\s*(\(.*|- [A-Z]{1,4}\d{0,2}-\d{3}.*)$", "", rows[0]["name"]).strip()
@@ -1081,6 +1314,15 @@ def tcg_date_text(dates):
     if lo.date() == hi.date():
         return "TCGplayer prices via tcgcsv.com, file dated {}".format(fmt_dt(hi))
     return "TCGplayer prices via tcgcsv.com, files dated {} to {}".format(fmt_dt(lo), fmt_dt(hi))
+
+
+def price_guide_day(meta):
+    """The day the Cardmarket price guide file was created, YYYY-MM-DD, or None."""
+    created = (meta.get("prices") or {}).get("created")
+    if created and re.match(r"^\d{4}-\d{2}-\d{2}", str(created)):
+        return str(created)[:10]
+    stamp = parse_http_date((meta.get("prices") or {}).get("last_modified"))
+    return stamp.strftime("%Y-%m-%d") if stamp else None
 
 
 def cm_date_text(meta):
@@ -1289,6 +1531,38 @@ def ladder_span(rows, key, label_fn, cur):
     }
 
 
+def tcg_ladder_label(r):
+    return "{}, {}".format(r["variant"], r["group"])
+
+
+def cm_ladder_label(r):
+    return "expansion {} printing {} of {}".format(r["id_expansion"], r["position"], r["count"])
+
+
+def ladder_groups(tcg_rows, cm_rows, langs=None):
+    """The lines of THE LADDER in their order: OrderedDict name -> (rows, key, label function, currency).
+
+    The TCGplayer line always comes first. A Cardmarket line per language of LANG_TITLES that has rows;
+    langs keeps only those languages (for example ("EN", "unknown") for an English card). bounty.py
+    builds its ladder lines from this, so the two tools cannot drift apart."""
+    out = OrderedDict()
+    out["TCGplayer"] = (list(tcg_rows), "market", tcg_ladder_label, "USD")
+    for lang in LANG_TITLES:
+        if langs is not None and lang not in langs:
+            continue
+        rows = [r for r in cm_rows if r["lang"] == lang]
+        if rows:
+            out["Cardmarket " + ("language unknown" if lang == "unknown" else lang)] = (rows, "trend", cm_ladder_label, "EUR")
+    return out
+
+
+def ladder(tcg_rows, cm_rows, langs=None):
+    """THE LADDER: OrderedDict name -> ladder_span(...) (None when no row of that line has a price)."""
+    return OrderedDict(
+        (name, ladder_span(rows, key, fn, cur)) for name, (rows, key, fn, cur) in ladder_groups(tcg_rows, cm_rows, langs).items()
+    )
+
+
 def price_check(price, cur, g, fx):
     """Where a user-supplied price sits against every priced printing."""
     out = []
@@ -1347,14 +1621,7 @@ def cmd_card(args, net):
     if cur and not fx:
         g["notes"].append("No FX rate: prices are shown in their own currency only.")
     tcg, cmr = g["tcg_rows"], g["cm_rows"]
-    spans = OrderedDict()
-    spans["TCGplayer"] = ladder_span(tcg, "market", lambda r: "{}, {}".format(r["variant"], r["group"]), "USD")
-    for lang in LANG_TITLES:
-        rows = [r for r in cmr if r["lang"] == lang]
-        if rows:
-            spans["Cardmarket " + ("language unknown" if lang == "unknown" else lang)] = ladder_span(
-                rows, "trend", lambda r: "expansion {} printing {} of {}".format(r["id_expansion"], r["position"], r["count"]), "EUR"
-            )
+    spans = ladder(tcg, cmr)
     check = None
     if args.price is not None:
         price, symbol_cur = parse_amount(args.price, "--price")
@@ -1567,6 +1834,7 @@ def tcg_json(r, fx, cur):
         "high_usd": jnum(r["high"]),
         "flags": r["flags"],
         "url": r["url"],
+        "file_date": r["file_date"].strftime("%Y-%m-%d") if r.get("file_date") else None,
     }
     if cur == "EUR" and fx:
         d["market_eur_converted"] = jnum(usd_to_eur(r["market"], fx))
@@ -1613,7 +1881,7 @@ def cmd_spread(args, net):
     g = gather(net, code, extra_groups=(args.groups or "").split(","))
     fx = load_fx(net, args.fx)
     if not fx:
-        raise ToolError("No FX rate available (the ECB file is not in the cache). Pass --fx USD_PER_EUR, for example --fx 1.07.")
+        raise CacheMiss("No FX rate available (the ECB file is not in the cache). Pass --fx USD_PER_EUR, for example --fx 1.07.")
     units, left_tcg, left_cm = build_units(g["tcg_rows"], g["cm_rows"], fx)
     jp = [r for r in g["cm_rows"] if r["lang"] == "JP"]
     unk = [r for r in g["cm_rows"] if r["lang"] == "unknown"]
@@ -1801,14 +2069,37 @@ def sealed_type(name):
     return "other", 11
 
 
+def sealed_currency(args):
+    """--currency of the sealed command: None (EUR only, the default) or a three-letter code other than EUR."""
+    raw = (getattr(args, "currency", None) or "").strip().upper()
+    if not raw or raw == "EUR":
+        return None
+    if not re.match(r"^[A-Z]{3}$", raw):
+        raise ToolError("--currency expects a three-letter currency code such as USD or JPY. Got '{}'.".format(getattr(args, "currency", "")))
+    if getattr(args, "fx", None) is not None and raw != "USD":
+        raise ToolError("--fx gives a USD per EUR rate only: use it with --currency USD, or drop --fx to use the ECB rate for {}.".format(raw))
+    return raw
+
+
+def fx_rate(fx, cur):
+    """Units of cur for 1 EUR in this FX dict, or None."""
+    if not fx or not cur:
+        return None
+    if cur == "USD":
+        return fx.get("USD")
+    return (fx.get("rates") or {}).get(cur) or (fx.get("JPY") if cur == "JPY" else None)
+
+
 def cmd_sealed(args, net):
     set_code = normalize_set(args.set)
+    conv_cur = sealed_currency(args)
     exps, exp_meta = load_expansions()
     groups, _ = load_groups(net)
     notes = []
     today = utcnow().strftime("%Y-%m-%d")
     tcg = []
     dates = []
+    group_dates = OrderedDict()  # group -> the date of its price file
     read = []
     for g in [x for x in groups if set_code in x["codes"]][:4]:
         try:
@@ -1818,6 +2109,7 @@ def cmd_sealed(args, net):
             continue
         read.append(g["abbr"])
         dates.append(group_file_date(rmeta, g["abbr"], notes))
+        group_dates[g["abbr"]] = dates[-1].strftime("%Y-%m-%d")
         if g["published"] and g["published"] > today:
             notes.append("TCGplayer group {} is not released yet (release date {}): pre-order levels.".format(g["abbr"], g["published"]))
         for p in products:
@@ -1884,18 +2176,28 @@ def cmd_sealed(args, net):
         raise
     except ToolError as e:
         notes.append("FX not available ({}).".format(e))
+    conv_rate = fx_rate(fx, conv_cur)
+    if conv_cur and fx and conv_rate is None:
+        raise ToolError(
+            "The ECB file of {} holds no rate for {}. It holds: {}.".format(
+                fx.get("date") or "?", conv_cur, ", ".join(sorted((fx.get("rates") or {}).keys())) or "none"
+            )
+        )
+    if conv_cur and not fx:
+        notes.append("No FX rate: the Cardmarket table is in EUR only.")
 
     if args.json:
-        return {
+        doc = {
             "command": "sealed",
             "set": set_code,
             "tcgplayer": {
                 "currency": "USD",
                 "kinds": {"market": KIND_TCG_MARKET, "low": KIND_TCG_LOW},
                 "data_date": tcg_date_text(dates),
+                "file_dates": group_dates,
                 "groups_read": read,
                 "rows": [
-                    {"name": r["name"], "group": r["group"], "type": r["type"], "product_id": r["product_id"], "market_usd": jnum(r["market"]), "low_usd": jnum(r["low"]), "url": r["url"]}
+                    {"name": r["name"], "group": r["group"], "type": r["type"], "product_id": r["product_id"], "market_usd": jnum(r["market"]), "low_usd": jnum(r["low"]), "url": r["url"], "file_date": group_dates.get(r["group"])}
                     for r in tcg
                 ],
             },
@@ -1903,6 +2205,7 @@ def cmd_sealed(args, net):
                 "currency": "EUR",
                 "kinds": {"trend": KIND_CM_TREND, "avg": KIND_CM_AVG, "low": KIND_CM_LOW},
                 "data_date": cm_date_text(cm["meta"]),
+                "price_guide_date": price_guide_day(cm["meta"]),
                 "rows": [
                     {"name": r["name"], "id_product": r["id_product"], "id_expansion": r["id_expansion"], "lang": r["lang"], "type": r["type"], "trend_eur": jnum(r["trend"]), "avg_eur": jnum(r["avg"]), "low_eur_note_only": jnum(r["low"]), "trend_usd_converted": jnum(eur_to_usd(r["trend"], fx))}
                     for r in cmr
@@ -1912,6 +2215,18 @@ def cmd_sealed(args, net):
             "notes": notes + net.notes,
             "disclaimer": DISCLAIMER,
         }
+        if conv_cur and conv_rate is not None and conv_cur != "USD":
+            # new keys, only with --currency other than USD or EUR
+            key = "trend_{}_converted".format(conv_cur.lower())
+            doc["cardmarket"]["converted"] = {
+                "currency": conv_cur,
+                "per_eur": str(conv_rate),
+                "source": fx["source"],
+                "date": fx["date"],
+            }
+            for row, r in zip(doc["cardmarket"]["rows"], cmr):
+                row[key] = jnum(None if r["trend"] is None else r["trend"] * conv_rate)
+        return doc
 
     L = []
     L.append("{}  sealed products".format(set_code))
@@ -1933,23 +2248,32 @@ def cmd_sealed(args, net):
     L.append("CARDMARKET  EU market, EUR")
     L.append("  " + cm_date_text(cm["meta"]))
     L.append("  trend = Cardmarket trend price. avg = average sale price. The file gives no 7 or 30 day average for sealed products.")
+    # the converted column only on request: by default the table is in EUR, the currency of the market
+    show_conv = conv_rate is not None
     if cmr:
-        show_usd = bool(fx)
         rows = []
         for r in cmr:
             row = [r["lang"] if r["lang"] != "unknown" else "lang?", r["type"], money(r["trend"]), money(r["avg"])]
-            if show_usd:
-                row.append(money(eur_to_usd(r["trend"], fx)))
+            if show_conv:
+                row.append(money(None if r["trend"] is None else r["trend"] * conv_rate))
             row.append(r["name"])
             rows.append(row)
-        headers = ["lang", "type", "trend EUR", "avg EUR"] + (["~trend USD"] if show_usd else []) + ["product"]
-        L.extend(table(headers, rows, "llrr" + ("r" if show_usd else "") + "l"))
+        conv_header = "trend in {} at the {} rate below".format(
+            conv_cur, "ECB" if fx and fx.get("source") != "user-supplied" else "user-supplied"
+        )
+        headers = ["lang", "type", "trend EUR", "avg EUR"] + ([conv_header] if show_conv else []) + ["product"]
+        L.extend(table(headers, rows, "llrr" + ("r" if show_conv else "") + "l"))
         L.append("  lang: EN = English product. JP = Japanese / Non-English product: a different product, never compare it with TCGplayer.")
     else:
         L.append("  No sealed product mapped to {} in references/expansions.json.".format(set_code))
     L.append("")
-    if fx:
-        L.append(fx_line(fx))
+    if show_conv:
+        L.append("FX: 1 EUR = {} {} ({}, {})".format(conv_rate, conv_cur, fx["source"], fx["date"]))
+        L.append(
+            "The converted column is the Cardmarket trend in EUR times this rate: a conversion, not a {} market price.".format(
+                conv_cur
+            )
+        )
     for n in notes + net.notes:
         L.append("Note: " + n)
     L.append("Sealed prices are for factory-sealed product. This tool says nothing about what a box contains.")
@@ -1997,7 +2321,9 @@ def created_at(path):
 
 
 def cmd_sources(args, net):
-    info = {"command": "sources", "user_agent": USER_AGENT, "cache_dir": str(net.root), "offline": net.offline, "sources": [], "cache_files": []}
+    cache_dir = net.read_root()
+    info = {"command": "sources", "user_agent": USER_AGENT,
+            "cache_dir": str(cache_dir) if cache_dir is not None else "none: no folder is known, no cache", "offline": net.offline, "sources": [], "cache_files": []}
     tcg_updated = None
     try:
         body, meta = net.get(URL_TCG_UPDATED, ttl=TTL_SHORT, expect="text")
@@ -2024,7 +2350,7 @@ def cmd_sources(args, net):
     em = net.read_meta(URL_ECB)
     if em:
         try:
-            fx = load_fx(Net(offline=True, root=net.root))
+            fx = load_fx(Net(offline=True, root=cache_dir))
             dates[SOURCES[2]["name"]] = "rates of {}: 1 EUR = {} USD".format(fx["date"], fx["USD"]) if fx else "not in cache yet"
         except ToolError:
             dates[SOURCES[2]["name"]] = "cached file unreadable"
@@ -2033,8 +2359,8 @@ def cmd_sources(args, net):
     for s in SOURCES:
         info["sources"].append(dict(s, data_date=dates[s["name"]]))
     files = []
-    if net.root.is_dir():
-        for p in sorted(net.root.glob("*")):
+    if cache_dir is not None and cache_dir.is_dir():
+        for p in sorted(cache_dir.glob("*")):
             if p.name.endswith(".meta.json") or p.name.startswith("_") or p.name.endswith(".tmp"):
                 continue
             age = (time.time() - p.stat().st_mtime) / 3600.0
@@ -2055,7 +2381,7 @@ def cmd_sources(args, net):
     info["notes"] = net.notes
     if args.json:
         return info
-    L = ["bounty sources", "  User-Agent: {}".format(USER_AGENT), "  Cache: {}{}".format(net.root, " (offline mode)" if net.offline else ""), ""]
+    L = ["bounty sources", "  User-Agent: {}".format(USER_AGENT), "  Cache: {}{}".format(info["cache_dir"], " (offline mode)" if net.offline else ""), ""]
     for s in info["sources"]:
         L.append(s["name"])
         L.append("  what: " + s["what"])
@@ -2312,12 +2638,19 @@ def cmd_expansions(args, net):
 # --------------------------------------------------------------------------
 # main
 # --------------------------------------------------------------------------
+class Parser(argparse.ArgumentParser):
+    """argparse that stops with one STOP line (exit 2) instead of a usage block."""
+
+    def error(self, message):
+        raise ToolError("{}. Run {} --help for the options.".format(message[:1].upper() + message[1:], self.prog))
+
+
 def build_parser():
-    common = argparse.ArgumentParser(add_help=False)
+    common = Parser(add_help=False)
     common.add_argument("--json", action="store_true", help="machine output (money as decimal strings)")
     common.add_argument("--offline", action="store_true", help="read the disk cache only, no network")
     common.add_argument("--fx", metavar="USD_PER_EUR", help="override the ECB rate, for example 1.07 (shown as user-supplied)")
-    p = argparse.ArgumentParser(
+    p = Parser(
         prog="prices.py",
         description="Price ladder for ONE PIECE CARD GAME cards: TCGplayer (via tcgcsv.com) and Cardmarket public files. Unofficial.",
     )
@@ -2333,6 +2666,11 @@ def build_parser():
     s.add_argument("--groups", metavar="A,B", help="extra TCGplayer groups to read")
     z = sub.add_parser("sealed", parents=[common], help="sealed products of a set on both markets")
     z.add_argument("set", help="set code, for example OP05")
+    z.add_argument(
+        "--currency",
+        metavar="CUR",
+        help="add a column with the Cardmarket trend converted at the ECB rate, for example USD or JPY (default: EUR only)",
+    )
     sub.add_parser("sources", parents=[common], help="sources, data dates, cache state, etiquette")
     e = sub.add_parser("expansions", parents=[common], help="the Cardmarket expansion map")
     e.add_argument("--check", action="store_true", help="compare the map with today's Cardmarket files")
@@ -2346,16 +2684,25 @@ COMMANDS = {"card": cmd_card, "spread": cmd_spread, "sealed": cmd_sealed, "sourc
 def run(argv=None, net=None):
     """Run one command and return (exit_code, text). Used by main() and by the tests."""
     parser = build_parser()
-    args = parser.parse_args(argv)
+    raw = list(sys.argv[1:] if argv is None else argv)
+    try:
+        args = parser.parse_args(raw)
+    except ToolError as e:
+        if "--json" in raw:
+            return e.exit_code, json.dumps({"error": str(e), "kind": type(e).__name__}, indent=1, ensure_ascii=False)
+        return e.exit_code, "STOP: {}".format(e)
     if not args.command:
-        return 1, parser.format_help()
+        message = "No command given. Commands: card, spread, sealed, sources, expansions. Run prices.py --help for the options."
+        if "--json" in raw:
+            return ToolError.exit_code, json.dumps({"error": message, "kind": "ToolError"}, indent=1, ensure_ascii=False)
+        return ToolError.exit_code, "STOP: " + message
     net = net or Net(offline=args.offline)
     try:
         parse_fx_override(getattr(args, "fx", None))
         res = COMMANDS[args.command](args, net)
     except ToolError as e:
         if getattr(args, "json", False):
-            return e.exit_code, json.dumps({"error": str(e), "kind": type(e).__name__}, indent=1)
+            return e.exit_code, json.dumps({"error": str(e), "kind": type(e).__name__}, indent=1, ensure_ascii=False)
         return e.exit_code, "STOP: {}".format(e)
     if isinstance(res, (dict, list)):
         res = json.dumps(res, indent=1, ensure_ascii=False, default=str)
@@ -2368,8 +2715,13 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
-    code, text = run(argv)
-    out = sys.stderr if code not in (0, 1) else sys.stdout
+    try:
+        code, text = run(argv)
+    except Exception as e:  # never a traceback: one plain line, exit 2 as in japan.py and costs.py
+        code, text = ToolError.exit_code, "STOP: prices.py met an unexpected error ({}: {}). No price is shown.".format(
+            e.__class__.__name__, str(e).splitlines()[0] if str(e) else "no detail"
+        )
+    out = sys.stderr if code != 0 else sys.stdout
     print(text, file=out)
     return code
 

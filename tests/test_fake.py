@@ -18,6 +18,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from decimal import Decimal
 from pathlib import Path
 
@@ -1054,6 +1055,291 @@ class TestReviewFixes(Base):
         self.assertFalse(any("index of Japanese-version cards" in n for n in jp["notes"]))
         code, out, _ = run_fx("listing", "--title", "OP05-119 Luffy SEC manga english")
         self.assertIn("index of Japanese-version cards", flat(out))
+
+
+# ------------------------------------------------------------------ other agents, other systems
+
+JP_TITLE = "\u30ef\u30f3\u30d4\u30fc\u30b9\u30ab\u30fc\u30c9 OP05-119 \u30eb\u30d5\u30a3 \u30ec\u30d7\u30ea\u30ab"  # "... replica"
+
+
+@contextlib.contextmanager
+def stdin_from(stream):
+    old = sys.stdin
+    sys.stdin = stream
+    try:
+        yield
+    finally:
+        sys.stdin = old
+
+
+@contextlib.contextmanager
+def no_home():
+    """Path.home() fails, as in a service or a container with no home folder."""
+    with mock.patch.object(Path, "home", side_effect=RuntimeError("Could not determine home directory.")) as home:
+        yield home
+
+
+@contextlib.contextmanager
+def env_without(name):
+    old = os.environ.pop(name, None)
+    try:
+        yield
+    finally:
+        if old is not None:
+            os.environ[name] = old
+
+
+class TestPortability(unittest.TestCase):
+
+    def test_home_dir_is_none_when_there_is_none(self):
+        for error in (RuntimeError("no home"), KeyError("HOME"), OSError("no passwd entry")):
+            with self.subTest(error=type(error).__name__):
+                with mock.patch.object(Path, "home", side_effect=error):
+                    self.assertIsNone(fc.home_dir())
+        with mock.patch.object(Path, "home", return_value=Path(tempfile.gettempdir()) / "a-home"):
+            self.assertIsNotNone(fc.home_dir())
+
+    def test_home_is_not_asked_when_the_copy_next_to_the_script_exists(self):
+        beside = fc.SCRIPT_DIR.parent.parent / "bounty" / "data" / fc.INDEX_FILE
+        self.assertTrue(beside.is_file(), "the pack ships the card index in skills/bounty/data/")
+        with env_without("BOUNTY_DATA_DIR"), no_home() as home:
+            places = fc.index_candidates()
+            index = fc.load_index()
+        self.assertEqual(places, [beside])
+        self.assertIsNotNone(index)
+        home.assert_not_called()
+
+    def test_no_home_and_no_index_skips_the_home_place(self):
+        with tempfile.TemporaryDirectory() as folder:
+            lonely = Path(folder) / "bounty-check" / "scripts"
+            with env_without("BOUNTY_DATA_DIR"), no_home(), mock.patch.object(fc, "SCRIPT_DIR", lonely):
+                places = fc.index_candidates()
+                self.assertEqual(places, [Path(folder) / "bounty" / "data" / fc.INDEX_FILE])
+                code, out, err = run("exists", "OP05-119")
+                self.assertEqual(code, 2)
+                self.assertIn("Card index not found", err)
+                self.assertNotIn("Traceback", err)
+                code, out, err = run("listing", "--title", "OP05-119 Luffy SEC", "--json")
+                self.assertEqual(code, 0)
+                self.assertIn("code check was skipped", flat(out))
+            # with a home folder, the cache place is listed after the copy next to the script
+            with env_without("BOUNTY_DATA_DIR"), mock.patch.object(fc, "SCRIPT_DIR", lonely), \
+                    mock.patch.object(Path, "home", return_value=Path(folder) / "home"):
+                places = fc.index_candidates()
+                self.assertEqual(len(places), 2)
+                self.assertEqual(places[1].parts[-3:], (".cache", "bounty-skill", fc.INDEX_FILE))
+
+    def test_a_tilde_path_without_home_is_kept_as_given(self):
+        failing = mock.patch.object(Path, "expanduser", side_effect=RuntimeError("Could not determine home directory."))
+        with no_home(), failing:
+            self.assertEqual(fc.user_path("~/cards"), Path("~/cards"))
+            places = fc.index_candidates("~/cards")
+        self.assertEqual(places, [Path("~/cards") / fc.INDEX_FILE])
+        # Python 3.8 and 3.9 on Linux and macOS raise KeyError when HOME is unset; some systems OSError
+        for error in (KeyError("HOME"), OSError("no passwd entry")):
+            with mock.patch.object(Path, "expanduser", side_effect=error):
+                self.assertEqual(fc.user_path("~/cards"), Path("~/cards"), repr(error))
+
+    def test_a_checklist_that_cannot_be_opened_is_one_line(self):
+        real = Path.read_text
+
+        def read_text(path, *args, **kwargs):
+            if path.name == "checks.md":
+                raise PermissionError(13, "Permission denied")
+            return real(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", read_text):
+            code, out, err = run_fx("card-checks")
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertIn("checks.md", err)
+        self.assertNotIn("Traceback", err)
+
+    def test_stdin_is_read_as_utf8_bytes_whatever_the_console_code_page(self):
+        raw = json.dumps({"title": JP_TITLE}, ensure_ascii=False).encode("utf-8")
+        for label, data in (("utf-8", raw), ("utf-8 with BOM", b"\xef\xbb\xbf" + raw),
+                            ("utf-16", json.dumps({"title": JP_TITLE}, ensure_ascii=False).encode("utf-16"))):
+            with self.subTest(label):
+                # a console that would decode with cp1252: the tool must not use it
+                with stdin_from(io.TextIOWrapper(io.BytesIO(data), encoding="cp1252")):
+                    code, out, err = run_fx("listing", "--input", "-", "--json")
+                self.assertEqual(code, 0, err)
+                result = json.loads(out)
+                self.assertEqual(result["title"], JP_TITLE)
+                self.assertIn("fake_words", [f["id"] for f in result["flags"]])
+                self.assertEqual(result["lang"], "JP")
+
+    def test_stdin_that_is_not_utf8_or_absent_is_one_plain_line(self):
+        with stdin_from(io.TextIOWrapper(io.BytesIO(b'{"title": "OP05-119 \xff\xfa"}'), encoding="cp1252")):
+            code, out, err = run_fx("listing", "--input", "-")
+        self.assertEqual(code, 2)
+        self.assertIn("Cannot read the listing from standard input", err)
+        self.assertIn("--input FILE", err)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        with stdin_from(None):
+            code, out, err = run_fx("listing", "--input", "-")
+        self.assertEqual(code, 2)
+        self.assertIn("No standard input", err)
+
+    def test_listing_file_with_a_byte_order_mark(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for label, data in (("utf-8-sig", json.dumps({"title": JP_TITLE}, ensure_ascii=False).encode("utf-8-sig")),
+                                ("utf-16", json.dumps({"title": JP_TITLE}, ensure_ascii=False).encode("utf-16"))):
+                with self.subTest(label):
+                    path = Path(folder) / ("listing-%s.json" % label)
+                    path.write_bytes(data)
+                    code, out, err = run_fx("listing", "--input", str(path), "--json")
+                    self.assertEqual(code, 0, err)
+                    self.assertEqual(json.loads(out)["title"], JP_TITLE)
+
+    def test_json_output_keeps_utf8(self):
+        code, out, _ = run_fx("listing", "--title", JP_TITLE, "--json")
+        self.assertEqual(code, 0)
+        self.assertIn(JP_TITLE, out)                     # ensure_ascii stays False
+
+    def test_an_unexpected_failure_is_one_line_and_exit_1(self):
+        with mock.patch.object(fc, "score_listing", side_effect=ZeroDivisionError("boom")):
+            code, out, err = run_fx("listing", "--title", "OP05-119 Luffy")
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        self.assertIn("unexpected failure (ZeroDivisionError: boom)", err)
+
+
+# ------------------------------------------------------------------ "Checked, no sign" and the stop sign
+
+CLEAN = dict(title="OP05-119 Monkey D. Luffy SEC Japanese", price="500", currency="USD", market_price="560",
+             market_source="TCGplayer market price, raw", market_date="2026-12-20", seller_feedback="250",
+             seller_age_days="900", seller_positive_pct="99.8", photos="own", returns="yes",
+             payment="protected", ships_from="JP")
+
+
+class TestCheckedNoSign(Base):
+
+    def test_every_clean_fact_is_listed(self):
+        result = self.score(**CLEAN)
+        self.assertEqual(result["flags"], [])
+        self.assertEqual(result["checked_no_sign"], [
+            "the words of the title and description",
+            "price against the market (89% of it)",
+            "seller feedback (250 ratings)",
+            "seller account age (900 days)",
+            "seller positive feedback (99.8%)",
+            "high-value check against the seller's history",
+            "photos (the seller's own)",
+            "returns (accepted)",
+            "payment (protected)",
+            "ships from (JP)",
+            "card code OP05-119 against the index",
+        ])
+
+    def test_a_protected_payment_the_text_contradicts_is_not_listed(self):
+        result = self.score(**dict(CLEAN, title="OP05-119 Luffy SEC, PayPal friends and family only"))
+        self.assertIn("unprotected_payment", self.flag_ids(result))
+        self.assertFalse([x for x in result["checked_no_sign"] if x.startswith("payment")], result["checked_no_sign"])
+
+    def test_a_fact_that_raised_a_sign_or_was_not_given_is_not_listed(self):
+        listing = dict(CLEAN, seller_feedback="3", photos="stock", payment="friends-and-family")
+        del listing["seller_age_days"]
+        del listing["returns"]
+        result = self.score(**listing)
+        clear = " | ".join(result["checked_no_sign"])
+        for absent in ("seller feedback", "seller account age", "photos", "returns", "payment"):
+            self.assertNotIn(absent, clear)
+        self.assertIn("seller positive feedback (99.8%)", result["checked_no_sign"])
+        self.assertIn("ships from (JP)", result["checked_no_sign"])
+        # a returns "yes" contradicted by the text is not listed as clean
+        said = self.score(title="OP05-119 Luffy SEC, no returns", returns="yes")
+        self.assertIn("no_returns", self.flag_ids(said))
+        self.assertNotIn("returns (accepted)", said["checked_no_sign"])
+
+    def test_text_words_and_code_check_drop_out_when_they_raise_a_sign(self):
+        result = self.score(title="OP05-119 Luffy SEC proxy")
+        self.assertNotIn("the words of the title and description", result["checked_no_sign"])
+        result = self.score(title="OP05-119 Zoro SEC")
+        self.assertIn("code_name_mismatch", self.flag_ids(result))
+        self.assertNotIn("card code OP05-119 against the index", result["checked_no_sign"])
+
+    def test_cert_number_given_on_a_slab(self):
+        result = self.score(title="OP05-119 Luffy SEC PSA 10", cert="12345678")
+        self.assertEqual(result["item_type"], "slab")
+        self.assertIn("cert number (12345678)", result["checked_no_sign"])
+        doubt = self.score(title="OP05-119 Luffy SEC PSA 10", cert="12345678", observed="cert-no-record")
+        self.assertNotIn("cert number (12345678)", doubt["checked_no_sign"])
+
+    def test_the_line_is_printed_after_the_signs_found(self):
+        args = []
+        for key, value in dict(CLEAN, seller_feedback="3").items():
+            args += ["--" + key.replace("_", "-"), value]
+        for brief in ([], ["--brief"]):
+            with self.subTest(brief=bool(brief)):
+                code, out, _ = run_fx("listing", *(args + brief))
+                self.assertEqual(code, 0)
+                text = flat(out)
+                self.assertIn("Checked, no sign: the words of the title and description, price against the "
+                              "market (89% of it), seller account age (900 days),", text)
+                self.assertLess(text.index("Sum of weights"), text.index("Checked, no sign:"))
+                self.assertLess(text.index("Checked, no sign:"), text.index("Notes (not scored)"))
+                self.assertNotIn("seller feedback (3 ratings)", text)
+
+    def test_the_line_is_printed_with_no_sign_at_all(self):
+        args = []
+        for key, value in CLEAN.items():
+            args += ["--" + key.replace("_", "-"), value]
+        code, out, _ = run_fx("listing", *args)
+        text = flat(out)
+        self.assertNotIn("Risk signs found (each counts once)", text)
+        self.assertIn("Checked, no sign: the words of the title and description,", text)
+        code, out, _ = run_fx("listing", *(args + ["--json"]))
+        self.assertEqual(len(json.loads(out)["checked_no_sign"]), 11)
+
+    def test_nothing_given_prints_no_line(self):
+        result = self.score(title="a card")
+        self.assertEqual(result["checked_no_sign"], ["the words of the title and description"])
+        result = self.score(title="proxy card")
+        self.assertEqual(result["checked_no_sign"], [])
+        code, out, _ = run_fx("listing", "--title", "proxy card")
+        self.assertNotIn("Checked, no sign", out)
+
+
+class TestStopSign(Base):
+    SENTENCE = "The bounty skill stops on this sign whatever the band."
+
+    def test_payment_outside_protection_carries_the_stop(self):
+        for source in (dict(payment="friends-and-family"), dict(description="PayPal friends and family only")):
+            with self.subTest(source=source):
+                result = self.score(title="OP05-119 Luffy SEC", **source)
+                self.assertIn("unprotected_payment", self.flag_ids(result))
+                self.assertEqual(result["stop_signs"], ["unprotected_payment"])
+                self.assertEqual(result["stop_note"], self.SENTENCE)
+                self.assertEqual(result["band"], "medium")
+                hit = [f for f in result["flags"] if f["id"] == "unprotected_payment"][0]
+                self.assertTrue(hit["stops"])
+
+    def test_other_signs_do_not_carry_it(self):
+        result = self.score(title="OP05-119 Luffy SEC proxy", payment="protected", photos="stock")
+        self.assertEqual(result["stop_signs"], [])
+        self.assertIsNone(result["stop_note"])
+        self.assertTrue(result["flags"])
+        self.assertFalse(any(f["stops"] for f in result["flags"]))
+        code, out, _ = run_fx("listing", "--title", "OP05-119 Luffy SEC proxy")
+        self.assertNotIn(self.SENTENCE, flat(out))
+
+    def test_the_sentence_is_printed_next_to_the_band(self):
+        for brief in ([], ["--brief"]):
+            with self.subTest(brief=bool(brief)):
+                code, out, _ = run_fx("listing", "--title", "OP05-119 Luffy SEC", "--price", "120",
+                                      "--currency", "USD", "--payment", "friends-and-family", *brief)
+                self.assertEqual(code, 0)
+                text = flat(out)
+                self.assertIn("Stop sign: Payment without buyer protection (unprotected_payment). " + self.SENTENCE, text)
+                self.assertLess(text.index("Risk score:"), text.index(self.SENTENCE))
+                self.assertLess(text.index(self.SENTENCE), text.index("Risk signs found (each counts once)"))
+                code, out, _ = run_fx("listing", "--title", "OP05-119 Luffy SEC", "--payment", "zelle", "--json")
+                data = json.loads(out)
+                self.assertEqual((data["stop_signs"], data["stop_note"]), (["unprotected_payment"], self.SENTENCE))
 
 
 if __name__ == "__main__":

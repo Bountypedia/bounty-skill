@@ -44,6 +44,12 @@ tests/
 
 `test_pack.py` checks the pack itself: the five skill folders, their frontmatter, the commands quoted in the skill files, the plugin manifests. The four skills in `upcoming/` are methods with no script: they have no test file and they do not ship yet.
 
+Three test files are not named after a source tool:
+
+- `test_bounty.py` tests `skills/bounty/scripts/bounty.py`, the one command of the bounty skill that prints the whole reply block. It reads the price fixtures of `fixtures/price/` and the card list of `fixtures/bounty/` (see its `ABOUT.txt`), and it replaces the update check with a stub.
+- `test_updates.py` tests `skills/bounty/scripts/updates.py`, the once-a-day update check. No request is sent: the fetch is a fake.
+- `test_zips.py` tests `tools/build_zips.py`, which writes one archive per skill for the chat applications. It builds from a copy of `skills/` in a temporary folder.
+
 ## When a test fails
 
 Read the first failing assertion. A fixture is a frozen copy of a source on the day named in its `ABOUT.txt`: if a tool was changed to follow a new layout of a source, refresh the fixture from a new real response and update the date. Do not edit a fixture by hand to make a test pass.

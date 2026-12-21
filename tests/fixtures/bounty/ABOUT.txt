@@ -1,0 +1,20 @@
+Fixture for tests/test_bounty.py (skill bounty, tool bounty.py).
+
+cards-index.json
+  What   94 cards, 44 sets and 8 lines in the shape of the Bountypedia card index.
+         - the 64 cards of tests/fixtures/id/cards-index.json, as they are;
+         - the 9 OP09-004 cards of tests/fixtures/price/index/cards-index.json, as they are
+           (its OP05-119 cards are the same records as in the id fixture);
+         - 21 Shanks cards copied as they are from skills/bounty/data/cards-index.json of the
+           baseline commit ("generated": "2026-12-21"): the first base print of each code whose
+           name holds "Shanks", in the order of the index, so that a name search can hold more
+           than 20 entries.
+         The set and line records of these cards are copied as they are. Only "note" was
+         rewritten to describe the cut.
+  When   Cut on 2026-12-21. No network request was made: the sources are local files.
+  Why    One card list for the whole block: OP05-119 (10 versions) and OP09-004 (9 versions),
+         which the price fixtures cover; C-A2, a card from before 2022 with one version;
+         "shanks" (23 entries), "luffy" (11 entries) and "zoro" (one code) for the name search.
+
+The price tests of bounty.py read the price fixtures of tests/fixtures/price/ unchanged.
+The card facts come from bountypedia.com. No image and no price is stored here.

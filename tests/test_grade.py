@@ -8,6 +8,7 @@ Every expected number below was worked out by hand; the arithmetic is written
 in the comment next to it. The reference tables are read from frozen copies in
 tests/fixtures/grade/ (see ABOUT.txt there), not from the live skill folder.
 """
+import argparse
 import ast
 import contextlib
 import datetime
@@ -16,7 +17,9 @@ import io
 import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from decimal import Decimal as D
 from pathlib import Path
 
@@ -599,6 +602,21 @@ class CardLabel(unittest.TestCase):
         self.assertEqual(grade.card_versions("a Luffy card")["code"], None)
         self.assertIn("not in the Bountypedia card index", grade.card_versions("ZZ99-999")["note"])
 
+    def test_a_code_inside_another_code_is_not_a_match(self):
+        # P05-119 (OP05-119 misread) must not borrow the versions of OP05-119: the EV would be of another card
+        info = grade.card_versions("P05-119")
+        self.assertEqual(info["code"], "P05-119")
+        self.assertEqual(info["versions"], [])
+        self.assertIn("not in the Bountypedia card index", info["note"])
+
+    def test_a_damaged_index_skips_the_version_list(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "cards-index.json").write_text("{not json", encoding="utf-8")
+            os.environ["BOUNTY_DATA_DIR"] = folder
+            info = grade.card_versions("OP05-119")
+        self.assertEqual(info["versions"], [])
+        self.assertIn("could not be read", info["note"])
+
 
 class ReferenceFilesAndCode(unittest.TestCase):
 
@@ -889,6 +907,81 @@ class CardLabelInTitles(unittest.TestCase):
         lookup = json.loads(out)["card"]["lookup"]
         self.assertEqual(lookup["exact"]["slug"], "op05-119-p1")
         self.assertFalse(lookup["bare"])
+
+
+class Portability(unittest.TestCase):
+    """Other agents, other systems: no home folder, no index, no traceback."""
+
+    def setUp(self):
+        self._old = os.environ.pop("BOUNTY_DATA_DIR", None)
+
+    def tearDown(self):
+        if self._old is not None:
+            os.environ["BOUNTY_DATA_DIR"] = self._old
+
+    def test_home_dir_is_none_when_there_is_none(self):
+        for error in (RuntimeError("no home"), KeyError("HOME"), OSError("no passwd entry")):
+            with mock.patch.object(Path, "home", side_effect=error):
+                self.assertIsNone(grade.home_dir(), type(error).__name__)
+        with mock.patch.object(Path, "home", return_value=Path(tempfile.gettempdir()) / "a-home"):
+            self.assertIsNotNone(grade.home_dir())
+
+    def test_home_is_not_asked_when_the_copy_next_to_the_script_exists(self):
+        beside = grade.HERE.parent.parent / "bounty" / "data" / "cards-index.json"
+        self.assertTrue(beside.is_file(), "the pack ships the card index in skills/bounty/data/")
+        with mock.patch.object(Path, "home", side_effect=RuntimeError("no home")) as home:
+            self.assertEqual(grade.index_candidates(), [beside])
+            self.assertEqual(len(grade.card_versions("OP05-119")["versions"]), 10)
+        home.assert_not_called()
+
+    def test_no_home_and_no_index_runs_with_a_note(self):
+        with tempfile.TemporaryDirectory() as folder:
+            lonely = Path(folder) / "bounty-grade" / "scripts"
+            with mock.patch.object(Path, "home", side_effect=KeyError("HOME")), \
+                    mock.patch.object(grade, "HERE", lonely):
+                self.assertEqual(grade.index_candidates(),
+                                 [Path(folder) / "bounty" / "data" / "cards-index.json"])
+                info = grade.card_versions("OP05-119")
+                self.assertEqual(info["versions"], [])
+                self.assertIn("Card index not found", info["note"])
+                code, out, err = run(["ev", "--card", "OP05-119", "--raw", "800", "--p10", "0.3",
+                                      "--v10", "3000", "--p9", "0.6", "--v9", "900", "--grader", "psa"])
+                self.assertEqual(code, 0, err)
+                self.assertIn("version list was skipped", " ".join(out.split()))
+            # with a home folder, the cache place comes after the copy next to the script
+            with mock.patch.object(grade, "HERE", lonely), \
+                    mock.patch.object(Path, "home", return_value=Path(folder) / "home"):
+                places = grade.index_candidates()
+            self.assertEqual(len(places), 2)
+            self.assertEqual(places[1].parts[-3:], (".cache", "bounty-skill", "cards-index.json"))
+
+    def test_bounty_data_dir_comes_first(self):
+        os.environ["BOUNTY_DATA_DIR"] = str(FIX)
+        try:
+            self.assertEqual(grade.index_candidates()[0], FIX / "cards-index.json")
+        finally:
+            os.environ.pop("BOUNTY_DATA_DIR", None)
+
+    def test_an_unexpected_failure_is_one_line_and_exit_1(self):
+        with mock.patch.object(grade, "run_tiers", side_effect=ZeroDivisionError("boom")):
+            code, out, err = run(["tiers"])
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        self.assertIn("unexpected failure (ZeroDivisionError: boom)", err)
+
+    def test_ctrl_c_is_one_line_and_exit_1(self):
+        with mock.patch.object(grade, "run_tiers", side_effect=KeyboardInterrupt()):
+            code, out, err = run(["tiers"])
+        self.assertEqual(code, 1)
+        self.assertEqual(err, "error: stopped.\n")
+
+    def test_an_unreadable_reference_table_is_a_refused_input(self):
+        with mock.patch.object(Path, "open", side_effect=PermissionError("denied")):
+            with self.assertRaises(grade.GradeError) as caught:
+                grade.load_ref(argparse.Namespace(refs=str(FIX)), "graders.json")
+        self.assertIn("cannot be read", str(caught.exception))
 
 
 if __name__ == "__main__":

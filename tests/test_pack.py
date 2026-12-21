@@ -113,7 +113,7 @@ class Skills(unittest.TestCase):
         for note in ("references/id.md", "references/prices.md", "references/deal-check.md"):
             self.assertIn(note, text)
             self.assertTrue((SKILLS / "bounty" / note).is_file(), note)
-        for tool in ("cardid.py", "prices.py", "links.py"):
+        for tool in ("cardid.py", "prices.py", "links.py", "bounty.py", "updates.py"):
             self.assertTrue((SKILLS / "bounty" / "scripts" / tool).is_file(), tool)
         # 17,292 bytes before the second round of tests with fresh agents, which found rules
         # missing (pages and printings, the four calls of comps, the phrases for a missing number).

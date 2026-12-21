@@ -40,7 +40,8 @@ Every command takes --json for machine output.
 
 Data
   Card index: $BOUNTY_DATA_DIR/cards-index.json, else the copy that ships with the bounty
-  skill (<script>/../../bounty/data/cards-index.json), else ~/.cache/bounty-skill/cards-index.json.
+  skill (<script>/../../bounty/data/cards-index.json), else ~/.cache/bounty-skill/cards-index.json
+  (looked at only when the copy next to the script is missing and a home folder exists).
   Reference tables: <script>/../references/red-flags.json, graders.json, checks.md
   (dated, each entry with its source).
 
@@ -48,7 +49,12 @@ Scoring design (additive weights, bands, negation handling) adapted from card-sk
 by Jakeschincariol, MIT licence, https://github.com/Jakeschincariol/card-skill .
 Weights are judgment, not measured.
 
-Exit codes: 0 = the command ran (whatever the risk level), 2 = bad input or missing data.
+Input files and standard input (--input -) are read as bytes and decoded as UTF-8, with or
+without a byte order mark (UTF-16 with its byte order mark is read too), never through the
+console code page. Output is UTF-8, JSON included.
+
+Exit codes: 0 = the command ran (whatever the risk level), 2 = bad input or missing data,
+1 = an unexpected failure (one plain line, no traceback).
 """
 
 import argparse
@@ -82,6 +88,9 @@ PAY_PROTECTED = (
     "Pay through the platform's checkout or another method with buyer protection, and keep the "
     "conversation on the platform."
 )
+# Signs on which the bounty skill stops (PASS) whatever the risk band.
+STOP_FLAGS = ("unprotected_payment",)
+STOP_NOTE = "The bounty skill stops on this sign whatever the band."
 
 
 class ToolError(Exception):
@@ -217,18 +226,43 @@ def norm_lang(raw):
     return LANG_ALIASES.get(key, key.upper())
 
 
+def home_dir():
+    """The user's home folder, or None where none is defined (a service, a container, a sandbox)."""
+    try:
+        return Path.home()
+    except (RuntimeError, KeyError, OSError):
+        return None
+
+
+def user_path(raw):
+    """A path the user gave, with ~ expanded when a home folder exists."""
+    path = Path(raw)
+    try:
+        return path.expanduser()
+    except (RuntimeError, KeyError, OSError):
+        return path
+
+
 def index_candidates(data_dir=None):
-    """Places where cards-index.json is looked for, in order."""
+    """Places where cards-index.json is looked for, in order.
+
+    The home folder is asked for only when the copy next to the script is missing, and that
+    place is skipped when there is no home folder."""
     places = []
     for raw in (data_dir, os.environ.get("BOUNTY_DATA_DIR")):
         if raw:
-            path = Path(raw).expanduser()
+            path = user_path(raw)
             places.append(path if path.suffix.lower() == ".json" else path / INDEX_FILE)
     if data_dir:
         return places[:1]
     # <skills folder>/bounty-check/scripts/ -> <skills folder>/bounty/data/
-    places.append(SCRIPT_DIR.parent.parent / "bounty" / "data" / INDEX_FILE)
-    places.append(Path.home() / ".cache" / "bounty-skill" / INDEX_FILE)
+    beside = SCRIPT_DIR.parent.parent / "bounty" / "data" / INDEX_FILE
+    places.append(beside)
+    if beside.is_file():
+        return places
+    home = home_dir()
+    if home is not None:
+        places.append(home / ".cache" / "bounty-skill" / INDEX_FILE)
     return places
 
 
@@ -681,7 +715,7 @@ def load_refs(refs_dir=None):
     try:
         with path.open(encoding="utf-8") as handle:
             return json.load(handle)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         raise ToolError("Cannot read %s: %s" % (path.as_posix(), exc))
 
 
@@ -693,7 +727,7 @@ def load_graders(refs_dir=None):
     try:
         with path.open(encoding="utf-8") as handle:
             return json.load(handle)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         raise ToolError("Cannot read %s: %s" % (path.as_posix(), exc))
 
 
@@ -702,7 +736,10 @@ def load_checks(refs_dir=None):
     path = folder / "checks.md"
     if not path.is_file():
         raise ToolError("Checklist not found: %s. It ships next to this tool in references/." % path.as_posix())
-    return parse_checks(path.read_text(encoding="utf-8"))
+    try:
+        return parse_checks(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        raise ToolError("Cannot read %s: %s" % (path.as_posix(), exc))
 
 
 def parse_checks(markdown):
@@ -929,6 +966,7 @@ def score_listing(refs, listing, index=None, locale="en"):
     order = []
     notes = []
     not_checked = []
+    clear = []  # facts that were given, checked, and raised no sign
 
     def add_hit(flag, weight, evidence):
         fid = flag["id"]
@@ -984,6 +1022,7 @@ def score_listing(refs, listing, index=None, locale="en"):
                 distributions.append(ver["distribution"])
     metal_line = _vintage_metal_line(index, text) if index is not None else None
     grade_claim = False
+    hits_before_text = len(order)
     for flag in refs.get("text_flags") or []:
         evidence, negated = match_text_flag(flag, text, negation)
         in_name = [word for word in evidence if word in name_words]
@@ -1020,6 +1059,8 @@ def score_listing(refs, listing, index=None, locale="en"):
         if flag["id"] == "grade_claim_raw":
             grade_claim = True
         add_hit(flag, flag["weight"], ["Text says " + ", ".join(quoted)])
+    if len(order) == hits_before_text:
+        clear.append("the words of the title and description")
 
     by_id = {f["id"]: f for f in refs.get("text_flags") or []}
 
@@ -1135,6 +1176,8 @@ def score_listing(refs, listing, index=None, locale="en"):
             notes.append(line + ". Well above the market: a cost matter, not a fake sign (bounty).")
         else:
             notes.append(line + ". No price sign.")
+        if not weight:
+            clear.append("price against the market (%d%% of it)" % percent)
 
     # seller
     feedback = _as_int(listing.get("seller_feedback"), "Seller feedback")
@@ -1153,6 +1196,8 @@ def score_listing(refs, listing, index=None, locale="en"):
         weight = _tier_weight(flag["tiers"], Decimal(feedback))
         if weight:
             add_hit(flag, weight, ["Seller has %d rating%s" % (feedback, "" if feedback == 1 else "s")])
+        else:
+            clear.append("seller feedback (%d rating%s)" % (feedback, "" if feedback == 1 else "s"))
     if age_days is None:
         not_checked.append("Seller account age: not given (--seller-age-days).")
     else:
@@ -1160,11 +1205,15 @@ def score_listing(refs, listing, index=None, locale="en"):
         weight = _tier_weight(flag["tiers"], Decimal(age_days))
         if weight:
             add_hit(flag, weight, ["Account is %d day%s old" % (age_days, "" if age_days == 1 else "s")])
+        else:
+            clear.append("seller account age (%d day%s)" % (age_days, "" if age_days == 1 else "s"))
     if positive is not None:
         flag = input_flags["seller_positive_low"]
         weight = _tier_weight(flag["tiers"], positive)
         if weight:
             add_hit(flag, weight, ["Positive feedback is %s%%" % positive])
+        else:
+            clear.append("seller positive feedback (%s%%)" % positive)
     flag = input_flags["high_value_new_seller"]
     threshold = (flag.get("thresholds") or {}).get(currency)
     if price is not None and threshold and price >= Decimal(threshold):
@@ -1176,6 +1225,8 @@ def score_listing(refs, listing, index=None, locale="en"):
         if weak:
             add_hit(flag, flag["weight"], ["%s (asking price, user-supplied) from a seller with %s" % (
                 fmt_money(price, currency), " and ".join(weak))])
+        elif feedback is not None or age_days is not None:
+            clear.append("high-value check against the seller's history")
     elif price is not None and currency and not threshold and (
             (feedback is not None and feedback < 10) or (age_days is not None and age_days < 30)):
         notes.append("High-value check: no threshold is recorded for %s, so it did not run. Thresholds "
@@ -1188,6 +1239,7 @@ def score_listing(refs, listing, index=None, locale="en"):
     elif photos == "none":
         add_hit(input_flags["no_photos"], input_flags["no_photos"]["weight"], ["You said the listing has no photos"])
     elif photos == "own":
+        clear.append("photos (the seller's own)")
         notes.append("Photos are the seller's own. For a high price, ask for one more with a paper showing "
                      "the username and today's date.")
     elif photos is None:
@@ -1200,7 +1252,8 @@ def score_listing(refs, listing, index=None, locale="en"):
     if returns in ("no", "none", "false", "0"):
         add_hit(by_id["no_returns"], by_id["no_returns"]["weight"], ["You said the seller takes no returns"])
     elif returns in ("yes", "true", "1"):
-        pass
+        if "no_returns" not in hits:
+            clear.append("returns (accepted)")
     elif returns is None:
         if "no_returns" not in hits:
             not_checked.append("Returns: not given (--returns yes|no).")
@@ -1213,10 +1266,13 @@ def score_listing(refs, listing, index=None, locale="en"):
     if payment in (pay_flag.get("input") or {}).get("values", []) or payment in UNPROTECTED_PAYMENT_ALIASES:
         add_hit(pay_flag, pay_flag["weight"], ["You said the payment is %s" % payment])
     elif payment in UNPROTECTED_NOTE_PAYMENTS:
+        if "unprotected_payment" not in hits:
+            clear.append("payment (%s)" % payment)
         notes.append("Cash in person: meet in a public place or a card shop, and check the card in hand "
                      "(`%s card-checks`) before the money changes hands." % TOOL)
     elif payment in PROTECTED_PAYMENTS:
-        pass
+        if "unprotected_payment" not in hits:
+            clear.append("payment (%s)" % payment)
     elif payment is None:
         if "unprotected_payment" not in hits:
             not_checked.append("Payment method: not given (--payment protected|friends-and-family|...).")
@@ -1235,6 +1291,7 @@ def score_listing(refs, listing, index=None, locale="en"):
             notes.append('Ships from "%s": not a two-letter country code, so the origin check did not run. '
                          'Give the code (CN, HK, JP, US, ...).' % ships_from)
         else:
+            clear.append("ships from (%s)" % ships_from)
             notes.append("Ships from %s. If that is another country than yours, returns are slower and cost "
                          "postage, and duty or tax can apply (bounty-net)." % ships_from)
     else:
@@ -1245,6 +1302,8 @@ def score_listing(refs, listing, index=None, locale="en"):
         add_hit(input_flags["slab_no_cert"], input_flags["slab_no_cert"]["weight"],
                 ["Graded card%s and no cert number in what you gave" % (
                     " (%s %s)" % (grader_match.group(1).upper(), grader_match.group(2)) if grader_match else "")])
+    elif graded and cert_given and not any(key.startswith("cert-") for key in observed):
+        clear.append("cert number (%s)" % cert_given)
     for key in observed:
         flag = observed_flags[key]
         add_hit(flag, flag["weight"], ["You observed: %s" % key])
@@ -1259,6 +1318,8 @@ def score_listing(refs, listing, index=None, locale="en"):
             notes.append(report["summary"])
         elif report["versions"]:
             _name_and_version_checks(refs, report, text, add_hit, notes, input_flags, lang)
+            if "code_name_mismatch" not in hits and "version_claim_mismatch" not in hits:
+                clear.append("card code %s against the index" % code)
     elif len(code_reports) > 1:
         for report in code_reports:
             if report["status"] == "out_of_known_range":
@@ -1313,7 +1374,10 @@ def score_listing(refs, listing, index=None, locale="en"):
     cap = int(refs.get("score_cap") or 100)
     score = min(raw_sum, cap)
     band = band_for(refs, score)
+    for fid in order:
+        hits[fid]["stops"] = fid in STOP_FLAGS
     flags = sorted((hits[fid] for fid in order), key=lambda h: -h["weight"])
+    stop_signs = [fid for fid in order if fid in STOP_FLAGS]
 
     if band["band"] == "low":
         verdict = "No risk signs found in what you gave me." if not flags else \
@@ -1389,6 +1453,9 @@ def score_listing(refs, listing, index=None, locale="en"):
         "band_label": band["label"],
         "verdict": verdict,
         "flags": flags,
+        "checked_no_sign": clear,
+        "stop_signs": stop_signs,
+        "stop_note": STOP_NOTE if stop_signs else None,
         "notes": notes,
         "not_checked": not_checked,
         "inputs": {"given": max(inputs_total - inputs_missing, 0), "of": inputs_total,
@@ -1474,6 +1541,10 @@ def render_listing(result, refs, brief=False):
     out.append("")
     out.append("Risk score: %d / 100  ->  %s" % (result["score"], result["band_label"]))
     out.append(wrap(result["verdict"]))
+    by_id = dict((hit["id"], hit) for hit in result["flags"])
+    for fid in result.get("stop_signs") or []:
+        label = (by_id.get(fid) or {}).get("label") or fid
+        out.append(wrap("Stop sign: %s (%s). %s" % (label, fid, result.get("stop_note") or STOP_NOTE)))
     numbered = {}
     for sid in result["sources"]:
         numbered[sid] = len(numbered) + 1
@@ -1494,6 +1565,9 @@ def render_listing(result, refs, brief=False):
             out.append("  Sum of weights %d, capped at %d." % (result["raw_sum"], result["score_cap"]))
         else:
             out.append("  Sum of weights: %d." % result["raw_sum"])
+    if result.get("checked_no_sign"):
+        out.append("")
+        out.append(wrap("Checked, no sign: " + ", ".join(result["checked_no_sign"]) + "."))
     for report in result["codes"]:
         if not report["versions"]:
             continue
@@ -1890,6 +1964,26 @@ def build_parser():
     return parser
 
 
+def decode_input(data):
+    """Bytes of a listing file or of standard input -> text. UTF-8, with or without a byte order
+    mark; UTF-16 when it starts with a UTF-16 byte order mark (PowerShell 5.1 writes that)."""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16")
+    return data.decode("utf-8-sig")
+
+
+def read_stdin_bytes():
+    """Standard input as bytes, never through the console code page."""
+    stream = sys.stdin
+    if stream is None:
+        raise ToolError("No standard input. Write the listing to a file and pass --input FILE.")
+    buffer = getattr(stream, "buffer", None)
+    if buffer is not None:
+        return buffer.read()
+    data = stream.read()
+    return data.encode("utf-8") if isinstance(data, str) else data
+
+
 LISTING_FIELDS = ("title", "description", "price", "currency", "market_price", "market_currency",
                   "market_source", "market_date", "seller_feedback", "seller_age_days", "seller_positive_pct",
                   "photos", "returns", "ships_from", "payment", "sealed", "lang", "cert", "observed")
@@ -1900,11 +1994,14 @@ def listing_from_args(args):
     if args.input:
         try:
             if args.input == "-":
-                loaded = json.load(sys.stdin)
+                loaded = json.loads(decode_input(read_stdin_bytes()))
             else:
-                with Path(args.input).open(encoding="utf-8") as handle:
-                    loaded = json.load(handle)
+                with user_path(args.input).open("rb") as handle:
+                    loaded = json.loads(decode_input(handle.read()))
         except (OSError, ValueError) as exc:
+            if args.input == "-":
+                raise ToolError("Cannot read the listing from standard input: %s. Write it to a file "
+                                "and pass --input FILE." % exc)
             raise ToolError("Cannot read the listing file %s: %s" % (args.input, exc))
         if not isinstance(loaded, dict):
             raise ToolError("The listing file must hold one JSON object with fields such as title and price.")
@@ -1976,6 +2073,13 @@ def main(argv=None):
         else:
             print("fakecheck: %s" % exc, file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("fakecheck: stopped.", file=sys.stderr)
+        return 1
+    except Exception as exc:  # never a traceback: one plain line and an exit code
+        print("fakecheck: unexpected failure (%s: %s). Nothing was scored." % (type(exc).__name__, exc),
+              file=sys.stderr)
+        return 1
     return 0
 
 

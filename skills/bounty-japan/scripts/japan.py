@@ -21,10 +21,13 @@ import argparse
 import contextlib
 import datetime as dt
 import hashlib
+import http.client
 import json
 import os
 import re
+import socket
 import sys
+import tempfile
 import time
 import unicodedata
 import urllib.error
@@ -36,7 +39,9 @@ from pathlib import Path
 TOOL = "bounty-japan"
 VERSION = "0.1"
 USER_AGENT = "bounty-skill/0.1 (+https://bountypedia.com)"
-TIMEOUT_S = 30
+TIMEOUT_S = 10             # seconds per request; BOUNTY_TIMEOUT changes it
+LOCK_STALE_S = 120         # a host lock older than this was left by a run that died
+LOCK_WAIT_S = 10           # a live run holds the lock for about 2 s at most
 TTL_DAILY_S = 20 * 3600
 HOST_DELAY_S = {"yuyu-tei.jp": 2.0}
 DEFAULT_DELAY_S = 1.0
@@ -49,15 +54,29 @@ YUYU_BUY = "https://yuyu-tei.jp/buy/opc/s/{slug}"
 YUYU_TOP = "https://yuyu-tei.jp/top/opc"
 YUYU_MARKS = ('name="vers[]"', "card-product")
 ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+# Every host this tool reads, for the line that tells a sandbox what to allow.
+HOSTS_READ = ("yuyu-tei.jp", "www.ecb.europa.eu")
 
 LABEL_SELL = "retail asking price"
 LABEL_BUY = "shop buy price"
 MARKET = "Japan, Yuyu-tei (card shop), Japanese-version cards"
 
+# Exit codes, the same in the three network tools of the pack (prices.py,
+# japan.py, costs.py):
+#   0 done
+#   2 a refused input: one line that starts with "STOP:" (and `landed` when an
+#     input is missing: it prints the question to ask); also no command, a page
+#     that is not usable (HTTP 5xx, a new layout) and an unexpected error
+#   3 the site itself refused (HTTP 403 or 429, a challenge page)
+#   4 --offline and the page is not in the cache
+#   5 the network or the sandbox blocks a host
 EXIT_OK = 0
-EXIT_ERROR = 1
+EXIT_STOP = 2
+EXIT_ERROR = EXIT_STOP     # the name stays for code that imports it; there is no code 1
 EXIT_MISSING = 2
 EXIT_BLOCKED = 3
+EXIT_OFFLINE = 4
+EXIT_NETWORK = 5
 
 CODE_RE = re.compile(r"^(?:(?:OP|ST|EB|PRB)\d{2}-\d{3}|P-\d{3})$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,23}$")
@@ -70,7 +89,7 @@ OPENER = urllib.request.urlopen
 class ToolError(Exception):
     """A problem the user can read and act on."""
 
-    exit_code = EXIT_ERROR
+    exit_code = EXIT_STOP
 
 
 class NotFound(ToolError):
@@ -78,7 +97,25 @@ class NotFound(ToolError):
 
 
 class Blocked(ToolError):
+    """The site itself refused: HTTP 403 or 429, or a challenge page."""
+
     exit_code = EXIT_BLOCKED
+
+
+class CacheMiss(ToolError):
+    """--offline and the page is not in the cache."""
+
+    exit_code = EXIT_OFFLINE
+
+
+class NoNetwork(ToolError):
+    """The network or the sandbox blocks a host: nothing came back from it."""
+
+    exit_code = EXIT_NETWORK
+
+
+class CacheUnavailable(OSError):
+    """No cache folder could be written."""
 
 
 class Context:
@@ -88,6 +125,7 @@ class Context:
         self.offline = offline
         self.refresh = refresh
         self.notes = []
+        self.unreachable = {}       # host -> the stop message, once the network failed for it
 
     def note(self, text):
         if text not in self.notes:
@@ -121,54 +159,206 @@ def show_time(iso):
 # cache and network
 # --------------------------------------------------------------------------
 
-def cache_dir():
+def home_dir():
+    """The user's home folder, or None where there is none (a service, a container
+    with no HOME, a user id with no passwd entry)."""
+    try:
+        home = Path.home()
+    except (RuntimeError, KeyError, OSError):
+        return None
+    if not str(home) or not home.is_absolute():
+        return None             # a relative answer ("~", "") is no home folder
+    return home
+
+
+def owned_by_me(folder):
+    """False when, on a system with user ids, another user owns this folder. The temp
+    folder is shared by every user of the machine: a 'bounty-skill' folder made there
+    by someone else could hold a planted page. A folder not made yet is fine."""
+    getuid = getattr(os, "getuid", None)
+    if getuid is None:
+        return True
+    try:
+        st = os.stat(str(folder))
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return st.st_uid == getuid()
+
+
+def can_write(folder):
+    """True when this folder could be written: it is a folder this user may write, or
+    the nearest folder above it that exists is one. Nothing is created."""
+    path = Path(folder)
+    try:
+        while not path.exists():
+            if path.parent == path:
+                return False
+            path = path.parent
+        return path.is_dir() and os.access(str(path), os.W_OK)
+    except OSError:
+        return False
+
+
+def fallback_cache_dir():
+    """The folder used when the main cache folder cannot be written: bounty-skill in
+    the temporary folder. None when there is no temporary folder, when the one Python
+    offers is the current folder (the user's project), or when another user owns it."""
+    try:
+        temp = Path(tempfile.gettempdir())
+        if temp.resolve() == Path.cwd().resolve():
+            return None
+    except (OSError, RuntimeError, KeyError):
+        return None
+    folder = temp / "bounty-skill"
+    return folder if owned_by_me(folder) else None
+
+
+def cache_candidates(for_read=False):
+    """Cache folders in the order they are tried. BOUNTY_CACHE comes first when it
+    is set, else ~/.cache/bounty-skill; the temporary folder comes last.
+
+    for_read: a folder named by BOUNTY_CACHE is read alone, as in prices.py and
+    costs.py, unless it cannot be written (then this tool writes in the temporary
+    folder, and reads it too)."""
+    out = []
     override = os.environ.get("BOUNTY_CACHE")
-    folder = Path(override) if override else Path.home() / ".cache" / "bounty-skill"
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
+    if override:
+        out.append(Path(override))
+        if for_read and can_write(out[0]):
+            return out
+    else:
+        home = home_dir()
+        if home is not None:
+            out.append(home / ".cache" / "bounty-skill")
+    fallback = fallback_cache_dir()
+    if fallback is not None and fallback not in out:
+        out.append(fallback)
+    return out
+
+
+def _is_file(path):
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
+def _find_cache_file(name):
+    """The first cache folder that holds this file. Reads never create a folder."""
+    for folder in cache_candidates(for_read=True):
+        if _is_file(folder / name):
+            return folder / name
+    return None
+
+
+def cache_dir():
+    """The folder the cache is written to, created if needed, or None when no
+    folder can be made. Call it only before a write: a read never creates one."""
+    for folder in cache_candidates():
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            if folder.is_dir():
+                return folder
+        except OSError:
+            continue
+    return None
+
+
+def _write_cache_files(files):
+    """Write {name: text} whole, all in the same cache folder: the first folder that
+    takes them. Raises CacheUnavailable when no folder does."""
+    tried = []
+    for folder in cache_candidates():
+        written = []
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            for name, text in files.items():
+                # one temporary file per process: several agents can share the folder
+                tmp = folder / ("%s.%d.tmp" % (name, os.getpid()))
+                written.append(tmp)
+                with open(str(tmp), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                os.replace(str(tmp), str(folder / name))
+            return folder
+        except OSError as error:
+            tried.append("%s (%s)" % (folder, error.strerror or error))
+            for tmp in written:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+    raise CacheUnavailable("no cache folder could be written: %s" % "; ".join(tried or ["none found"]))
+
+
+def _cache_names(url):
+    slug = re.sub(r"[^a-zA-Z0-9]+", "-", url.split("://", 1)[-1]).strip("-")[:60]
+    digest = hashlib.sha1(url.encode("utf-8")).hexdigest()[:10]
+    base = "japan-%s-%s" % (slug, digest)
+    return base + ".body", base + ".meta.json"
 
 
 def _cache_paths(url):
-    slug = re.sub(r"[^a-zA-Z0-9]+", "-", url.split("://", 1)[-1]).strip("-")[:60]
-    digest = hashlib.sha1(url.encode("utf-8")).hexdigest()[:10]
-    base = cache_dir() / ("japan-%s-%s" % (slug, digest))
-    return base.with_suffix(".body"), base.with_suffix(".meta.json")
+    """Body and meta paths of a page: in the folder that holds it, else in the
+    first cache folder (not created here)."""
+    body_name, meta_name = _cache_names(url)
+    found = _find_cache_file(body_name)
+    if found is not None:
+        return found, found.parent / meta_name
+    candidates = cache_candidates()
+    if not candidates:
+        return None, None
+    return candidates[0] / body_name, candidates[0] / meta_name
 
 
 def cache_put(url, text, fetched_at=None):
-    body, meta = _cache_paths(url)
+    body_name, meta_name = _cache_names(url)
     stamp = fetched_at or iso_utc(now_utc())
-    # one temporary file per process: several agents can share the cache folder
-    tmp = body.with_suffix(".%d.tmp" % os.getpid())
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(str(tmp), str(body))
-    tmp.write_text(json.dumps({"url": url, "fetched_at": stamp}), encoding="utf-8")
-    os.replace(str(tmp), str(meta))
+    meta = json.dumps({"url": url, "fetched_at": stamp})
+    _write_cache_files({body_name: text, meta_name: meta})
     return stamp
 
 
 def cache_get(url):
-    body, meta = _cache_paths(url)
-    if not body.exists() or not meta.exists():
-        return None
-    try:
-        info = json.loads(meta.read_text(encoding="utf-8"))
-        stamp = info["fetched_at"]
-        moment = dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
-        text = body.read_text(encoding="utf-8")
-    except (ValueError, KeyError, TypeError, OSError):
-        return None
-    age = (now_utc() - moment).total_seconds()
-    return {"text": text, "fetched_at": stamp, "age_s": age}
+    body_name, meta_name = _cache_names(url)
+    for folder in cache_candidates(for_read=True):
+        body, meta = folder / body_name, folder / meta_name
+        if not _is_file(body) or not _is_file(meta):
+            continue
+        try:
+            info = json.loads(meta.read_text(encoding="utf-8"))
+            stamp = info["fetched_at"]
+            moment = dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+            text = body.read_text(encoding="utf-8")
+        except (ValueError, KeyError, TypeError, OSError):
+            continue
+        age = (now_utc() - moment).total_seconds()
+        return {"text": text, "fetched_at": stamp, "age_s": age}
+    return None
+
+
+HOST_STATE = "japan-hosts.json"
+# Time of the last request per host in this process: keeps the gap between
+# requests when no cache folder can hold the host state file.
+_LAST_REQUEST = {}
 
 
 def _host_state_path():
-    return cache_dir() / "japan-hosts.json"
+    """Where the host state file is: the copy found, else where it is written."""
+    found = _find_cache_file(HOST_STATE)
+    if found is not None:
+        return found
+    folder = cache_dir()
+    return folder / HOST_STATE if folder is not None else None
 
 
 def _load_host_state():
+    path = _find_cache_file(HOST_STATE)
+    if path is None:
+        return {}
     try:
-        state = json.loads(_host_state_path().read_text(encoding="utf-8"))
+        state = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     if not isinstance(state, dict):
@@ -178,7 +368,7 @@ def _load_host_state():
 
 def _save_host_state(state):
     try:
-        _host_state_path().write_text(json.dumps(state), encoding="utf-8")
+        _write_cache_files({HOST_STATE: json.dumps(state)})
     except OSError:
         pass
 
@@ -188,24 +378,27 @@ def host_slot(host):
     """One process at a time decides when the next request to a host may leave.
 
     Several agents can run this tool at once and share the cache folder. The
-    lock file keeps their requests to one host apart as well.
+    lock file keeps their requests to one host apart as well. A live run holds
+    it for about two seconds; a lock older than two minutes was left by a run
+    that was killed, and it is replaced. With no cache folder there is no lock.
     """
-    lock = cache_dir() / ("japan-%s.lock" % re.sub(r"[^a-z0-9.-]", "_", host))
+    folder = cache_dir()
+    lock = folder / ("japan-%s.lock" % re.sub(r"[^a-z0-9.-]", "_", host)) if folder else None
     handle = None
-    deadline = time.time() + 60
-    while True:
+    deadline = time.time() + LOCK_WAIT_S
+    while lock is not None:
         try:
             handle = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
             break
         except FileExistsError:
             try:
-                if time.time() - lock.stat().st_mtime > 90:
-                    lock.unlink()       # left behind by a process that died
+                if time.time() - lock.stat().st_mtime > LOCK_STALE_S:
+                    lock.unlink()       # left behind by a run that died
                     continue
             except OSError:
                 pass
             if time.time() > deadline:
-                break
+                break                   # go on without the lock rather than hang
             time.sleep(0.25)
         except OSError:
             break
@@ -223,6 +416,69 @@ def host_slot(host):
 def _host_of(url):
     host = url.split("://", 1)[-1].split("/", 1)[0].lower()
     return host[4:] if host.startswith("www.") else host
+
+
+def _netloc_of(url):
+    return url.split("://", 1)[-1].split("/", 1)[0].lower()
+
+
+def timeout_s():
+    """Seconds to wait for a host: BOUNTY_TIMEOUT when it is a number above 0, else 10."""
+    raw = os.environ.get("BOUNTY_TIMEOUT", "").strip()
+    if raw:
+        try:
+            value = float(raw)
+        except ValueError:
+            return TIMEOUT_S
+        if 0 < value < float("inf"):
+            return value
+    return TIMEOUT_S
+
+
+def blocked_host_sentence(host):
+    """The stop line when the sandbox or the network keeps a host out."""
+    return ("The sandbox or the network blocks %s. Allow %s, or run with --offline."
+            % (host, ", ".join(HOSTS_READ)))
+
+
+UNREACHABLE_WORDS = ("network is unreachable", "no route to host", "10051", "10065")
+DNS_WORDS = ("getaddrinfo failed", "name or service not known", "nodename nor servname",
+             "temporary failure in name resolution", "no address associated with hostname",
+             "name resolution")
+
+
+def network_failure_kind(error):
+    """'tunnel', 'dns', 'timeout', 'refused', 'unreachable' or 'other' for an error raised by the opener.
+
+    All but 'other' come from the sandbox or the network, not from the site: the
+    request is not tried again and the site is not put on its one-hour pause.
+    """
+    reason = getattr(error, "reason", None)
+    for item in (reason, error):
+        if isinstance(item, socket.gaierror):
+            return "dns"
+        if isinstance(item, (socket.timeout, TimeoutError)):
+            return "timeout"
+    text = ("%s %s" % (reason, error)).lower()
+    if "tunnel connection failed" in text:
+        return "tunnel"
+    if any(word in text for word in DNS_WORDS):
+        return "dns"
+    if "timed out" in text:
+        return "timeout"
+    for item in (reason, error):
+        if isinstance(item, ConnectionRefusedError):
+            return "refused"
+    if "refused" in text or "10061" in text:
+        return "refused"
+    if any(word in text for word in UNREACHABLE_WORDS):
+        return "unreachable"
+    return "other"
+
+
+# The kinds that come from the sandbox or the network, never from the site: no retry,
+# no one-hour pause, and the same stop sentence as prices.py and costs.py.
+BLOCKED_KINDS = ("tunnel", "dns", "timeout", "refused", "unreachable")
 
 
 def looks_like_challenge(text):
@@ -256,9 +512,22 @@ def _mark_blocked(host, reason):
 
 
 def _blocked_message(host, reason):
+    path = _host_state_path()
+    where = (" Cool-down file: %s" % path) if path is not None else ""
     return ("%s refused the request (%s). The tool stops here and does not work "
             "around it. Wait at least one hour, or use --offline to read the "
-            "cached pages. Cool-down file: %s" % (host, reason, _host_state_path()))
+            "cached pages.%s" % (host, reason, where))
+
+
+def _cache_note(error):
+    return ("Pages were read but could not be saved in the cache (%s). The tool runs "
+            "without a cache, so the next run reads them again. Set BOUNTY_CACHE to a "
+            "folder this agent can write." % error)
+
+
+def _use_cached(cached):
+    return {"text": cached["text"], "fetched_at": cached["fetched_at"],
+            "from_cache": True, "stale": True}
 
 
 def http_get(url, ttl_s, ctx, expect=()):
@@ -268,7 +537,8 @@ def http_get(url, ttl_s, ctx, expect=()):
     host with a delay (2 s for yuyu-tei.jp), at most one retry, and a full stop
     on HTTP 403, 429 or a challenge page. `expect` lists markers of the real
     page: a body that holds one of them is never taken for a challenge page,
-    and a body that holds none of them is never cached.
+    and a body that holds none of them is never cached. A host the network or
+    the sandbox keeps out is not tried again in the same run.
     """
     cached = cache_get(url)
     if cached and not ctx.refresh and cached["age_s"] < ttl_s:
@@ -283,9 +553,16 @@ def http_get(url, ttl_s, ctx, expect=()):
                                                    ttl_s // 3600))
             return {"text": cached["text"], "fetched_at": cached["fetched_at"],
                     "from_cache": True, "stale": stale}
-        raise ToolError("Offline: no cached copy of %s. Run once without --offline." % url)
+        raise CacheMiss("Offline: no cached copy of %s. Run once without --offline." % url)
 
     host = _host_of(url)
+    netloc = _netloc_of(url)
+    if netloc in ctx.unreachable:
+        if cached:
+            ctx.note("Could not reach %s earlier in this run. Using the cached copy of %s read on %s."
+                     % (netloc, url, show_time(cached["fetched_at"])))
+            return _use_cached(cached)
+        raise NoNetwork(ctx.unreachable[netloc])
     state = _load_host_state()
     entry = state.get(host, {})
     if entry.get("blocked_until", 0) > time.time():
@@ -293,20 +570,21 @@ def http_get(url, ttl_s, ctx, expect=()):
             ctx.note("%s refused a request earlier (%s). Using the cached copy read on %s."
                      % (host, entry.get("blocked_reason", "blocked"),
                         show_time(cached["fetched_at"])))
-            return {"text": cached["text"], "fetched_at": cached["fetched_at"],
-                    "from_cache": True, "stale": True}
+            return _use_cached(cached)
         raise Blocked(_blocked_message(host, entry.get("blocked_reason", "blocked")))
 
     delay = HOST_DELAY_S.get(host, DEFAULT_DELAY_S)
     last_error = None
+    network_kind = None             # set when the failure came before any HTTP answer
     for attempt in (1, 2):
         with host_slot(host):
             state = _load_host_state()
             entry = state.get(host, {})
-            wait = entry.get("last", 0) + delay - time.time()
+            last = max(entry.get("last", 0), _LAST_REQUEST.get(host, 0))
+            wait = last + delay - time.time()
             if wait > 0:
                 time.sleep(min(wait, delay))
-            entry["last"] = time.time()
+            entry["last"] = _LAST_REQUEST[host] = time.time()
             state[host] = entry
             _save_host_state(state)
         try:
@@ -315,16 +593,21 @@ def http_get(url, ttl_s, ctx, expect=()):
                 "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5",
                 "Accept-Language": "ja,en;q=0.8",
             })
-            with OPENER(request, timeout=TIMEOUT_S) as response:
+            with OPENER(request, timeout=timeout_s()) as response:
                 raw = response.read()
             text = raw.decode("utf-8", errors="replace")
         except urllib.error.HTTPError as error:
+            if error.code == 407:
+                # a proxy between the agent and the site wants credentials: the
+                # sandbox refused, not the shop, so no one-hour pause
+                last_error, network_kind = "HTTP 407 from a proxy", "tunnel"
+                break
             if error.code in (403, 429):
                 _mark_blocked(host, "HTTP %d" % error.code)
                 raise Blocked(_blocked_message(host, "HTTP %d" % error.code))
             if error.code in (404, 410):
                 raise NotFound("%s answered HTTP %d: no such page." % (url, error.code))
-            last_error = "HTTP %d" % error.code
+            last_error, network_kind = "HTTP %d" % error.code, None
             if error.code < 500:
                 break
             if _error_body_is_challenge(error):
@@ -332,8 +615,11 @@ def http_get(url, ttl_s, ctx, expect=()):
                 _mark_blocked(host, reason)
                 raise Blocked(_blocked_message(host, reason))
             continue
-        except (urllib.error.URLError, OSError) as error:
-            last_error = str(getattr(error, "reason", error))
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as error:
+            last_error = str(getattr(error, "reason", None) or error) or type(error).__name__
+            network_kind = network_failure_kind(error)
+            if network_kind in BLOCKED_KINDS:
+                break               # trying again cannot help, and each try costs a timeout
             continue
         if not any(mark in text for mark in expect) and looks_like_challenge(text):
             _mark_blocked(host, "challenge page")
@@ -344,26 +630,38 @@ def http_get(url, ttl_s, ctx, expect=()):
             if cached:
                 ctx.note("%s did not return the expected page. Using the cached copy read on %s."
                          % (url, show_time(cached["fetched_at"])))
-                return {"text": cached["text"], "fetched_at": cached["fetched_at"],
-                        "from_cache": True, "stale": True}
+                return _use_cached(cached)
             raise ToolError("%s did not return the expected page (maintenance, or the layout "
                             "changed). Nothing was read and nothing was cached." % url)
         try:
             stamp = cache_put(url, text)
         except OSError as error:
             stamp = iso_utc(now_utc())
-            ctx.note("The page %s was read but could not be saved in the cache (%s)." % (url, error))
+            ctx.note(_cache_note(error))
         return {"text": text, "fetched_at": stamp, "from_cache": False, "stale": False}
 
+    if network_kind in BLOCKED_KINDS:
+        message = blocked_host_sentence(netloc)
+    elif network_kind is not None:
+        message = ("Could not read %s (%s) and there is no cached copy. Nothing was read, so there "
+                   "is no price to show: do not replace it with a number from memory. If this agent "
+                   "runs in a sandbox, allow these hosts and run again: %s."
+                   % (url, last_error, ", ".join(HOSTS_READ)))
+    else:
+        message = None
+    if network_kind is not None:
+        ctx.unreachable[netloc] = message
     if cached:
         ctx.note("Could not reach %s (%s). Using the cached copy read on %s."
-                 % (host, last_error, show_time(cached["fetched_at"])))
-        return {"text": cached["text"], "fetched_at": cached["fetched_at"],
-                "from_cache": True, "stale": True}
+                 % (netloc, last_error, show_time(cached["fetched_at"])))
+        return _use_cached(cached)
+    if message is not None:
+        raise NoNetwork(message)
     raise ToolError("Could not read %s (%s) and there is no cached copy. Nothing was read, so there "
-                    "is no price to show: do not replace it with a number from memory. If this agent "
-                    "runs in a sandbox with no network, allow these two hosts and run again: "
-                    "yuyu-tei.jp, www.ecb.europa.eu." % (url, last_error))
+                    "is no price to show: do not replace it with a number from memory."
+                    % (url, last_error))
+
+
 
 
 # --------------------------------------------------------------------------
@@ -420,6 +718,7 @@ class Fx:
         self.jpy_per = {"JPY": Decimal(1)}
         self.source = {"JPY": "identity"}
         self.ecb_date = None
+        self.failure = None         # the error that kept the ECB rates out, if any
 
     def has(self, currency):
         return currency in self.jpy_per
@@ -478,6 +777,7 @@ def build_fx(fx_arg, needed, ctx):
         page = http_get(ECB_URL, TTL_DAILY_S, ctx, expect=("<Cube",))
         day, rates = parse_ecb(page["text"])
     except ToolError as error:
+        fx.failure = error
         ctx.note("No exchange rate for %s: %s Pass --fx %s." % (
             ", ".join(missing), error, ",".join("%s=<yen>" % c for c in missing)))
         return fx
@@ -518,16 +818,17 @@ def index_candidates():
     if len(here.parents) > 2:
         # <skills folder>/bounty-japan/scripts/japan.py -> <skills folder>/bounty/data/
         paths.append(here.parents[2] / "bounty" / "data" / "cards-index.json")
-    try:
-        paths.append(Path.home() / ".cache" / "bounty-skill" / "cards-index.json")
-    except RuntimeError:
-        pass        # no home folder in this environment
+    if any(_is_file(path) for path in paths):
+        return paths    # the home folder is asked for only when no copy was found
+    home = home_dir()
+    if home is not None:
+        paths.append(home / ".cache" / "bounty-skill" / "cards-index.json")
     return paths
 
 
 def load_index(ctx):
     for path in index_candidates():
-        if path.exists():
+        if _is_file(path):
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
@@ -536,10 +837,12 @@ def load_index(ctx):
                 ctx.note("The card index at %s could not be read." % path)
                 return None
             return data
+    home = home_dir()
+    copy_to = (" copy the file to %s," % (home / ".cache" / "bounty-skill")) if home else ""
     ctx.note("Bountypedia card index not found. It ships with the bounty skill (bounty/data/"
-             "cards-index.json): install that skill next to this one, copy the file to %s, or "
-             "set BOUNTY_DATA_DIR. Prices still work; the list of known versions is skipped."
-             % (Path.home() / ".cache" / "bounty-skill"))
+             "cards-index.json): install that skill next to this one,%s or set "
+             "BOUNTY_DATA_DIR. Prices still work; the list of known versions is skipped."
+             % copy_to)
     return None
 
 
@@ -573,14 +876,23 @@ def index_versions(index, code):
 # Yuyu-tei: sets
 # --------------------------------------------------------------------------
 
+SETS_CACHE = "japan-yuyutei-sets.json"
+
+
 def sets_cache_path():
-    return cache_dir() / "japan-yuyutei-sets.json"
+    """Where the cached set list is: the copy found, else where it is written."""
+    found = _find_cache_file(SETS_CACHE)
+    if found is not None:
+        return found
+    folder = cache_dir()
+    return folder / SETS_CACHE if folder is not None else None
 
 
 def known_sets():
     """Set list: the cache copy taken from the last page read, else the snapshot."""
+    path = _find_cache_file(SETS_CACHE)
     try:
-        data = json.loads(sets_cache_path().read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8")) if path is not None else None
         if isinstance(data, dict) and isinstance(data.get("sets"), list) and data["sets"] \
                 and all(isinstance(entry, dict) and entry.get("slug") for entry in data["sets"]):
             return data
@@ -598,7 +910,7 @@ def remember_sets(sets, fetched_at):
     payload = {"checked": (fetched_at or "")[:10], "sets": sets,
                "sources": [{"url": YUYU_TOP, "what": "set list in the shop's search form"}]}
     try:
-        sets_cache_path().write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        _write_cache_files({SETS_CACHE: json.dumps(payload, ensure_ascii=False)})
     except OSError:
         pass
 
@@ -629,10 +941,69 @@ def normalize_code(text):
     match = re.match(r"^P-?(\d{3})$", code)
     if match:
         return "P-%s" % match.group(1)
-    raise ToolError("%r is not a card number of the modern game. Expected forms: OP05-119, "
-                    "ST13-003, EB01-006, PRB01-001, P-045. A card from before 2022 (Carddass, "
-                    "Visual Adventure, One Py Berry Match) has no shop price here: run links.py "
-                    "card <code> --lang jp of the bounty skill and work from the last sales." % text)
+    raise ToolError(code_refusal(text))
+
+
+EXPECTED_FORMS = "Expected forms: OP05-119, ST13-003, EB01-006, PRB01-001, P-045."
+EMBEDDED_CODE_RE = re.compile(r"(?<![A-Z0-9])(?:(OP|ST|EB|PRB)-?(\d{2})-(\d{3})|P-(\d{3}))(?!\d)")
+GRADE_RE = re.compile(r"(?<![A-Z])(PSA|BGS|CGC|SGC|TAG|ACE|ARS|BECKETT)\s*-?\s*(\d{1,2}(?:\.5)?)(?!\d)")
+
+
+def older_collections(text):
+    """Names of the collections from before 2022 that file this code in the card list."""
+    want = re.sub(r"[^A-Z0-9]", "", unicodedata.normalize("NFKC", text or "").upper())
+    if not want:
+        return []
+    try:
+        index = load_index(Context())
+    except Exception:           # the hint is a courtesy: never let it hide the refusal
+        return []
+    if not index:
+        return []
+    lines = index.get("lines", {})
+    names = []
+    for card in index.get("cards", []):
+        if re.sub(r"[^A-Z0-9]", "", str(card.get("c", "")).upper()) != want:
+            continue
+        info = lines.get(str(card.get("s", "")).split("/", 1)[0]) or {}
+        if info.get("era") == "vintage" and info.get("name") and info["name"] not in names:
+            names.append(info["name"])
+    return names
+
+
+def code_refusal(text):
+    """The one line that refuses a text that is not a modern card number."""
+    shown = (text or "").strip()
+    if not shown:
+        return "No card number given. %s" % EXPECTED_FORMS
+    names = older_collections(shown)
+    if names:
+        listed = ", ".join(names[:3]) + (" and others" if len(names) > 3 else "")
+        return ("%r is not a card number of the modern game. The card list has this code under "
+                "%s: a collection from before 2022, which has no shop price here. Next: run "
+                "links.py card %s --lang jp of the bounty skill and work from the last sales."
+                % (shown, listed, shown))
+    flat = unicodedata.normalize("NFKC", shown).upper()
+    found = []
+    for match in EMBEDDED_CODE_RE.finditer(flat):
+        if match.group(4):
+            code = "P-%s" % match.group(4)
+        else:
+            code = "%s%s-%s" % (match.group(1), match.group(2), match.group(3))
+        if code not in found:
+            found.append(code)
+    if found:
+        holds = " and ".join(found[:3])
+        message = ("%r is not a card number. The text holds %s: run the command with %s alone."
+                   % (shown, holds, found[0]))
+        grade = GRADE_RE.search(flat)
+        if grade:
+            message += (" The grade (%s %s) is not part of a code, and the shop prices read "
+                        "here are for raw cards." % (grade.group(1), grade.group(2)))
+        else:
+            message += " The other words are not part of a code."
+        return message
+    return "%r is not a card number of the modern game. %s" % (shown, EXPECTED_FORMS)
 
 
 RANGE_LABEL = re.compile(r"^\[([A-Z]+)-?(\d+)\]\s*[〜～~-]\s*\[([A-Z]+)-?(\d+)\]$")
@@ -1020,7 +1391,8 @@ def read_set_page(slug, kind, ctx):
                         "parser needs an update; no price was read." % url)
     if parsed["skipped"]:
         ctx.note("%d entries on %s could not be read and were left out." % (parsed["skipped"], url))
-    remember_sets(parsed["sets"], page["fetched_at"])
+    if not page["from_cache"]:      # a page from the cache was remembered when it was read
+        remember_sets(parsed["sets"], page["fetched_at"])
     parsed.update({"url": url, "slug": slug, "kind": kind, "fetched_at": page["fetched_at"],
                    "from_cache": page["from_cache"], "stale": page["stale"]})
     return parsed
@@ -1296,7 +1668,7 @@ def cmd_card(args):
     lines.append("These are prices of Japanese-version cards. Do not compare them with "
                  "English-version prices as the same card.")
     emit(payload, args.json, "\n".join(lines))
-    return EXIT_OK if versions else EXIT_ERROR
+    return EXIT_OK              # no row is an answer too: the text and "versions" say so
 
 
 # --------------------------------------------------------------------------
@@ -1849,6 +2221,11 @@ def cmd_landed(args):
     currency = destinations[code]["currency"]
     needed = [currency] + [c for c in ("EUR", "USD") if c != currency]
     fx = build_fx(args.fx, needed, ctx)
+    if not fx.has(currency) and fx.failure is not None:
+        # the rate is missing because the ECB file could not be read: the stop
+        # carries that cause and its exit code (4 offline, 5 blocked, 3 refused)
+        raise type(fx.failure)("%s No rate for %s: pass --fx %s=<yen for one %s> to go on "
+                               "without the ECB file." % (fx.failure, currency, currency, currency))
     if args.price_jpy < 0 or args.items < 1:
         raise ToolError("--price-jpy must be 0 or more and --items 1 or more.")
 
@@ -2015,11 +2392,24 @@ def cmd_terms(args):
 # CLI
 # --------------------------------------------------------------------------
 
+class ArgParser(argparse.ArgumentParser):
+    """argparse that refuses a bad command line with one STOP line, not a usage block."""
+
+    def error(self, message):
+        raise ToolError("%s. Run: %s --help" % (message, self.prog))
+
+
 def build_parser():
-    parser = argparse.ArgumentParser(
+    parser = ArgParser(
         prog="japan.py",
         description="Japanese-market prices (Yuyu-tei) and landed cost for Japanese-version "
-                    "ONE PIECE CARD GAME cards. Unofficial. Reads and computes only.")
+                    "ONE PIECE CARD GAME cards. Unofficial. Reads and computes only.",
+        epilog="Exit codes: 0 done; 2 a refused input (one STOP line), or landed needs an "
+               "input; 3 the site refused (HTTP 403 or 429, a challenge page); 4 --offline and "
+               "the page is not in the cache; 5 the network or the sandbox blocks a host. "
+               "Hosts read, HTTPS only: %s. Environment: BOUNTY_CACHE (cache folder, else "
+               "~/.cache/bounty-skill, else the temporary folder), BOUNTY_DATA_DIR (card list), "
+               "BOUNTY_TIMEOUT (seconds per request, default %d)." % (", ".join(HOSTS_READ), TIMEOUT_S))
     parser.add_argument("--version", action="version", version="%s %s" % (TOOL, VERSION))
     sub = parser.add_subparsers(dest="command")
 
@@ -2105,19 +2495,27 @@ def main(argv=None):
         except (AttributeError, ValueError):
             pass
     parser = build_parser()
-    args = parser.parse_args(argv)
-    if not getattr(args, "func", None):
-        parser.print_help()
-        return EXIT_ERROR
+    args = None
     try:
+        args = parser.parse_args(argv)
+        if not getattr(args, "func", None):
+            parser.print_help()
+            raise ToolError("No command given. Commands: card, set, sets, landed, terms.")
         return args.func(args)
     except ToolError as error:
         if getattr(args, "json", False):
             print(json.dumps({"tool": TOOL, "command": args.command, "error": str(error),
-                              "blocked": isinstance(error, Blocked)}, ensure_ascii=False, indent=2))
+                              "blocked": isinstance(error, Blocked),   # refused by the shop (exit 3)
+                              "network_blocked": isinstance(error, NoNetwork),  # the sandbox or the network (exit 5)
+                              "kind": type(error).__name__, "exit_code": error.exit_code},
+                             ensure_ascii=False, indent=2))
         else:
-            print("Stopped: %s" % error, file=sys.stderr)
+            print("STOP: %s" % error, file=sys.stderr)
         return error.exit_code
+    except Exception as error:      # a bug: still one plain line, never a traceback
+        print("STOP: internal error in japan.py (%s: %s). No price was produced."
+              % (type(error).__name__, error), file=sys.stderr)
+        return EXIT_STOP
 
 
 if __name__ == "__main__":

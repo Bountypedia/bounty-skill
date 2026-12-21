@@ -8,11 +8,13 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "skills" / "bounty" / "scripts" / "cardid.py"
@@ -196,7 +198,7 @@ class TestCode(Base):
         self.assertEqual(res["counts"]["cards"], 1)
         self.assertEqual([c["base"] for c in res["cards"]], [False, False, False])
         self.assertEqual([c["version_of"] for c in res["cards"]], [None, None, None])
-        self.assertTrue(any("base print of P-081 is not in the index" in n
+        self.assertTrue(any("base version of P-081 is not in the index" in n
                             for n in res["notes"]))
         self.assertIn("Pick a version", res["prompt"])
         code, text = self.run_cli("code", "P-081")
@@ -426,7 +428,8 @@ class TestParse(Base):
         joined = " ".join(res["unknown"])
         self.assertIn("does not label the art", joined)
         self.assertIn("cert number not given", joined)
-        self.assertIn("No price before that", res["next"])
+        self.assertNotIn("No price before that", res["next"])
+        self.assertIn("no single price before the version is picked", res["next"])
 
     def test_japanese_modern_listing_with_parallel(self):
         res = self.parse(u"ワンピースカード OP01-120 シャンクス パラレル")
@@ -780,10 +783,13 @@ class TestReviewFixes(Base):
 
     def test_the_index_ships_inside_the_skill(self):
         old = os.environ.pop("BOUNTY_DATA_DIR")
+        real_home = cardid.Path.home
+        cardid.Path.home = staticmethod(lambda: Path(tempfile.gettempdir()) / "a-home")  # stated, not the machine's
         try:
             places = [str(p).replace("\\", "/") for p in cardid.index_locations()]
         finally:
             os.environ["BOUNTY_DATA_DIR"] = old
+            cardid.Path.home = real_home
         self.assertTrue(places[0].endswith("skills/bounty/data/cards-index.json"), places)
         self.assertTrue(places[-1].endswith(".cache/bounty-skill/cards-index.json"), places)
 
@@ -1041,10 +1047,13 @@ class TestListFile(Base):
 
     def test_with_a_home_folder_the_cache_copy_comes_second(self):
         old = os.environ.pop("BOUNTY_DATA_DIR")
+        real_home = cardid.Path.home
+        cardid.Path.home = staticmethod(lambda: Path(tempfile.gettempdir()) / "a-home")
         try:
             places = cardid.index_locations()
         finally:
             os.environ["BOUNTY_DATA_DIR"] = old
+            cardid.Path.home = real_home
         self.assertEqual(len(places), 2)
         self.assertTrue(str(places[1]).replace("\\", "/").endswith(".cache/bounty-skill/cards-index.json"))
 
@@ -1061,6 +1070,343 @@ class TestListFile(Base):
         self.assertEqual(cardid._index_age_days("2025-01-01T08:00:00Z"), 719)
         for unreadable in (None, "", "last tuesday", 20261221, "21/12/2026"):
             self.assertIsNone(cardid._index_age_days(unreadable), unreadable)
+
+
+JA_LISTING = u"ワンピースカード OP01-120 シャンクス パラレル"
+
+
+class TestParseFromAFile(Base):
+    """parse --file: the form that works in PowerShell and cmd, which have no "<"."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        for p in self.folder.iterdir():
+            p.unlink()
+        self.folder.rmdir()
+
+    def write(self, name, data):
+        path = self.folder / name
+        path.write_bytes(data)
+        return str(path)
+
+    def test_a_japanese_file_is_read_as_utf8(self):
+        for name, data in (("plain.txt", JA_LISTING.encode("utf-8")),
+                           ("bom.txt", b"\xef\xbb\xbf" + JA_LISTING.encode("utf-8")),
+                           ("lines.txt", (JA_LISTING + u"\r\n").encode("utf-8"))):
+            code, res = self.run_json("parse", "--file", self.write(name, data))
+            self.assertEqual(code, 0, name)
+            self.assertEqual(res["text"].strip(), JA_LISTING, name)
+            self.assertEqual(res["codes"][0]["code"], "OP01-120", name)
+            self.assertIn("parallel", res["hints"]["variants"], name)
+
+    def test_a_file_written_by_windows_powershell_is_read(self):
+        # Windows PowerShell 5.1 writes "text > file" as UTF-16 with a byte order mark
+        path = self.write("ps.txt", JA_LISTING.encode("utf-16"))
+        code, res = self.run_json("parse", "--file", path)
+        self.assertEqual(code, 0)
+        self.assertEqual(res["text"], JA_LISTING)
+
+    def test_a_file_that_is_not_utf8_is_one_line(self):
+        path = self.write("cp932.txt", JA_LISTING.encode("cp932"))
+        with self.assertRaises(cardid.ToolError) as ctx:
+            self.run_cli("parse", "--file", path)
+        self.assertIn("is not UTF-8 text", str(ctx.exception))
+        self.assertNotIn("\n", str(ctx.exception))
+
+    def test_a_missing_file_is_one_line_and_exit_2(self):
+        err = io.StringIO()
+        real = sys.stderr
+        sys.stderr = err
+        try:
+            code = cardid.main(["parse", "--file", str(self.folder / "nowhere.txt")])
+        finally:
+            sys.stderr = real
+        self.assertEqual(code, 2)
+        lines = err.getvalue().splitlines()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("error: Cannot read the file "), lines)
+        self.assertNotIn("Traceback", err.getvalue())
+
+    def test_text_and_file_together_are_refused(self):
+        path = self.write("a.txt", b"OP05-119")
+        with self.assertRaises(cardid.ToolError) as ctx:
+            self.run_cli("parse", "OP01-120", "--file", path)
+        self.assertIn("not both", str(ctx.exception))
+
+    def test_command_line_with_the_file_form(self):
+        path = self.write("listing.txt", JA_LISTING.encode("utf-8"))
+        env = dict(os.environ)
+        env["BOUNTY_DATA_DIR"] = str(FIXTURE_DIR)
+        env["PYTHONIOENCODING"] = "cp1252"          # a console that is not UTF-8
+        env.pop("PYTHONUTF8", None)
+        out = subprocess.run([sys.executable, "-B", str(SCRIPT), "parse", "--file", path, "--json"],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        data = json.loads(out.stdout.decode("utf-8"))      # UTF-8 out, whatever the console
+        self.assertEqual(data["text"], JA_LISTING)
+
+    def test_standard_input_is_read_as_bytes_not_through_the_console(self):
+        env = dict(os.environ)
+        env["BOUNTY_DATA_DIR"] = str(FIXTURE_DIR)
+        env["PYTHONIOENCODING"] = "cp1252"
+        env.pop("PYTHONUTF8", None)
+        out = subprocess.run([sys.executable, "-B", str(SCRIPT), "parse", "-", "--json"],
+                             input=JA_LISTING.encode("utf-8"), stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, env=env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout.decode("utf-8"))["text"], JA_LISTING)
+        # "--file -" is standard input too
+        out = subprocess.run([sys.executable, "-B", str(SCRIPT), "parse", "--file", "-", "--json"],
+                             input=JA_LISTING.encode("utf-8"), stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, env=env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout.decode("utf-8"))["text"], JA_LISTING)
+
+    def test_the_help_names_the_file_form(self):
+        self.assertIn("--file", cardid.build_parser().format_help())
+
+
+class TestNoHomeFolder(Base):
+    """A service, a container or a sandbox with no home folder."""
+
+    def test_a_place_that_cannot_be_opened_counts_as_missing(self):
+        home = Path(tempfile.mkdtemp(prefix="bounty-id-home-"))
+        self.addCleanup(shutil.rmtree, str(home), True)
+        copy = home / ".cache" / "bounty-skill" / "cards-index.json"
+        copy.parent.mkdir(parents=True)
+        copy.write_bytes(FIXTURE.read_bytes())
+        real_is_file, real_home = cardid.Path.is_file, cardid.Path.home
+
+        def is_file(path):
+            if path.parent.name == "data":
+                raise PermissionError(13, "Permission denied")
+            return real_is_file(path)
+
+        cardid.Path.is_file = is_file
+        cardid.Path.home = staticmethod(lambda: home)
+        old = os.environ.pop("BOUNTY_DATA_DIR")
+        try:
+            self.assertEqual(cardid.find_index(), copy)
+        finally:
+            cardid.Path.is_file, cardid.Path.home = real_is_file, real_home
+            os.environ["BOUNTY_DATA_DIR"] = old
+
+    def test_a_closed_pipe_ends_quietly(self):
+        class Closed(object):
+            def write(self, text):
+                raise BrokenPipeError(32, "Broken pipe")
+
+            def flush(self):
+                raise BrokenPipeError(32, "Broken pipe")
+
+        with mock.patch.object(sys, "stdout", Closed()), mock.patch.object(sys, "stderr", Closed()):
+            self.assertEqual(cardid.main(["code", "OP05-119"]), 2)       # the reader closed stdout
+            missing = str(Path(tempfile.gettempdir()) / "no-such-listing-file.txt")
+            self.assertEqual(cardid.main(["parse", "--file", missing]), 2)  # an error, stderr closed too
+
+    def without_home(self, error):
+        real_home = cardid.Path.home
+        calls = []
+
+        def no_home():
+            calls.append(1)
+            raise error
+
+        cardid.Path.home = staticmethod(no_home)
+        self.addCleanup(setattr, cardid.Path, "home", real_home)
+        return calls
+
+    def test_each_kind_of_failure_means_no_home(self):
+        for error in (RuntimeError("Could not determine home directory."),
+                      KeyError("HOME"), OSError("no passwd entry")):
+            real_home = cardid.Path.home
+            cardid.Path.home = staticmethod(lambda: (_ for _ in ()).throw(error))
+            try:
+                self.assertIsNone(cardid.home_folder(), error)
+                old = os.environ.pop("BOUNTY_DATA_DIR")
+                try:
+                    places = cardid.index_locations()
+                finally:
+                    os.environ["BOUNTY_DATA_DIR"] = old
+            finally:
+                cardid.Path.home = real_home
+            self.assertEqual([str(p) for p in places],
+                             [str(SCRIPT.resolve().parents[1] / "data" / "cards-index.json")])
+
+    @unittest.skipUnless((SCRIPT.resolve().parents[1] / "data" / "cards-index.json").is_file(),
+                         "the card list is not next to the script")
+    def test_the_home_folder_is_not_asked_when_the_list_is_next_to_the_script(self):
+        calls = self.without_home(KeyError("HOME"))
+        old = os.environ.pop("BOUNTY_DATA_DIR")
+        try:
+            found = cardid.find_index()
+        finally:
+            os.environ["BOUNTY_DATA_DIR"] = old
+        self.assertEqual(found, SCRIPT.resolve().parents[1] / "data" / "cards-index.json")
+        self.assertEqual(calls, [])
+
+    def test_a_tilde_path_with_no_home_is_one_line(self):
+        self.without_home(RuntimeError("Could not determine home directory."))
+        with self.assertRaises(cardid.ToolError) as ctx:
+            cardid.load_index("~/nowhere/cards-index.json")
+        self.assertIn("Card index not found", str(ctx.exception))
+        with self.assertRaises(cardid.ToolError):
+            self.run_cli("parse", "--file", "~/nowhere.txt")
+
+    def test_command_line_with_no_home_folder(self):
+        env = dict(os.environ)
+        for name in ("HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "BOUNTY_DATA_DIR"):
+            env.pop(name, None)
+        env["BOUNTY_DATA_DIR"] = str(FIXTURE_DIR)
+        out = subprocess.run([sys.executable, "-B", str(SCRIPT), "code", "c a2"],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertNotIn(b"Traceback", out.stderr)
+        out = subprocess.run([sys.executable, "-B", str(SCRIPT), "stats",
+                              "--index", "~/nowhere.json"],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        self.assertEqual(out.returncode, 2)
+        self.assertNotIn(b"Traceback", out.stderr)
+        self.assertEqual(len(out.stderr.decode("utf-8").strip().splitlines()), 1)
+
+
+class TestNoTraceback(Base):
+    def test_an_unexpected_failure_is_one_line(self):
+        real_run = cardid.run
+
+        def broken(argv=None):
+            raise ValueError("something odd")
+
+        cardid.run = broken
+        err = io.StringIO()
+        real = sys.stderr
+        sys.stderr = err
+        try:
+            code = cardid.main(["stats"])
+        finally:
+            sys.stderr = real
+            cardid.run = real_run
+        self.assertEqual(code, 2)
+        lines = err.getvalue().splitlines()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("error: unexpected failure (ValueError"), lines)
+
+
+@unittest.skipUnless(REAL_INDEX.is_file(), "the full card index is not in skills/bounty/data/")
+class TestCardListOneCardPerLine(unittest.TestCase):
+    """cards-index.json is safe to meet by accident: a search returns a few lines, not 1.9 MB."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.raw = REAL_INDEX.read_bytes()
+        cls.text = cls.raw.decode("utf-8")
+        cls.data = json.loads(cls.text)
+
+    def test_plain_utf8_with_unix_line_ends(self):
+        self.assertFalse(self.raw.startswith(b"\xef\xbb\xbf"))
+        self.assertNotIn(b"\r", self.raw)
+        self.assertTrue(self.raw.endswith(b"}\n"))
+
+    def test_each_card_is_on_its_own_line_in_order(self):
+        lines = self.text.split("\n")
+        start = lines.index('"cards":[')
+        rows = lines[start + 1:start + 1 + len(self.data["cards"])]
+        self.assertEqual(lines[start + 1 + len(self.data["cards"]):], ["]", "}", ""])
+        parsed = [json.loads(row.rstrip(",")) for row in rows]
+        self.assertEqual(parsed, self.data["cards"])
+        # the key order of each card is the order of the line
+        for row, card in zip(rows[:200], self.data["cards"][:200]):
+            self.assertEqual(row.rstrip(","), json.dumps(card, ensure_ascii=False,
+                                                          separators=(",", ":")))
+
+    def test_the_same_content_and_key_order(self):
+        self.assertEqual(list(self.data.keys()),
+                         ["name", "source", "generated", "note", "counts", "lines", "sets",
+                          "cards"])
+        self.assertEqual(self.data["counts"]["cards"], len(self.data["cards"]))
+        self.assertEqual(self.data["counts"]["sets"], len(self.data["sets"]))
+        self.assertEqual(self.data["counts"]["lines"], len(self.data["lines"]))
+        # one compact form, the same text as the file without its line breaks
+        compact = json.dumps(self.data, ensure_ascii=False, separators=(",", ":"))
+        self.assertEqual(compact, self.text.replace("\n", ""))
+
+    def test_a_search_in_the_file_returns_a_few_short_lines(self):
+        lines = self.text.split("\n")
+        self.assertGreater(len(lines), len(self.data["cards"]))
+        self.assertLess(max(len(l.encode("utf-8")) for l in lines), 4096)
+        hits = [l for l in lines if "OP05-119" in l]
+        self.assertEqual(len(hits), 10)
+        self.assertLess(sum(len(l.encode("utf-8")) for l in hits), 8 * 1024)
+
+    def test_the_tool_reads_it(self):
+        ix = cardid.load_index(str(REAL_INDEX))
+        self.assertEqual(len(ix.cards), len(self.data["cards"]))
+        self.assertEqual(cardid.lookup_code(ix, "OP05-119")["counts"]["versions"], 10)
+
+
+class TestWordsOfTheMessages(Base):
+    """The skill calls a row of the card list a version, labels a card "not settled"
+    itself, and prices a card that is not settled one line per candidate."""
+
+    LISTINGS = ("OP05-119 luffy parallel", "OP05-119 luffy", "OP05119 luffy manga",
+                "EB01-006 Chopper treasure rare", "OP05-119 wanted poster luffy",
+                "OP16-042 treasure rare", "P-081 parallel", u"ワンピースカード OP01-120 シャンクス",
+                "OP05-119 stamp promo", "OP99-999 luffy")
+
+    def all_text(self):
+        out = []
+        for t in self.LISTINGS:
+            out.append(self.run_cli("parse", t)[1])
+        for argv in (("code", "OP05-119"), ("code", "OP05-119", "--set", "optcg/op-05"),
+                     ("code", "P-081"), ("code", "OP05-119_p1"), ("code", "OP99-999"),
+                     ("search", "luffy", "--all-versions"), ("set", "optcg/op-05")):
+            out.append(self.run_cli(*argv)[1])
+        return "\n".join(out)
+
+    def test_no_label_and_no_bare_no_price_line(self):
+        text = self.all_text()
+        self.assertNotIn("not settled", text)
+        self.assertNotIn("No price before that", text)
+
+    def test_a_row_of_the_card_list_is_a_version(self):
+        import re
+        text = self.all_text()
+        self.assertEqual(re.findall(r"\bprints?\b", text, flags=re.I), [])
+
+    def test_how_many_versions_fit_and_how_many_pages(self):
+        note = cardid.parse_listing(self.ix, "OP05-119 luffy parallel")["confidence"]["note"]
+        self.assertIn("7 of the 10 versions fit the words: 7 pages to compare.", note)
+        note = cardid.parse_listing(self.ix, "P-081 parallel")["confidence"]["note"]
+        self.assertIn("2 of the 3 versions fit the words: 2 pages to compare.", note)
+        note = cardid.parse_listing(self.ix, "OP05-119 luffy")["confidence"]["note"]
+        self.assertIn("10 versions exist and the text has no version word", note)
+        self.assertIn("10 pages to compare.", note)
+        note = cardid.parse_listing(self.ix, "OP05119 luffy manga")["confidence"]["note"]
+        self.assertIn("9 of the 10 versions could be it", note)
+        self.assertIn("9 pages to compare.", note)
+        note = cardid.parse_listing(self.ix, "EB01-006 Chopper treasure rare")["confidence"]["note"]
+        self.assertIn("labels none of them", note)
+        self.assertIn("6 pages to compare.", note)
+        unknown = " ".join(cardid.parse_listing(self.ix, "OP05-119 luffy")["unknown"])
+        self.assertIn("Which version it is: open. Ask the user, or compare the pages", unknown)
+
+    def test_the_closing_lines_say_no_single_price(self):
+        res = cardid.parse_listing(self.ix, "OP05-119 luffy parallel")
+        self.assertIn("no single price before the version is picked", res["next"])
+        res = cardid.lookup_code(self.ix, "OP05-119")
+        self.assertIn("no single price before the version is picked", res["prompt"])
+        self.assertNotIn("before any price", res["prompt"])
+
+    def test_the_base_count_says_it_covers_every_set(self):
+        code, text = self.run_cli("code", "OP05-119", "--set", "optcg/op-05")
+        self.assertEqual(code, 0)
+        self.assertIn("BASE (9 other versions in all sets)", text)
+        self.assertNotIn("other versions)", text)
+        code, text = self.run_cli("code", "OP05-119")
+        self.assertIn("BASE (9 other versions in all sets)", text)
+        self.assertIn("version (base version not in the index)", self.run_cli("code", "P-081")[1])
 
 
 if __name__ == "__main__":

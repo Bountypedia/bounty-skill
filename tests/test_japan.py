@@ -19,6 +19,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import urllib.error
 from decimal import Decimal
 from pathlib import Path
@@ -57,7 +58,9 @@ class Sandbox(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="bounty-japan-test-")
-        self._env = {key: os.environ.get(key) for key in ("BOUNTY_CACHE", "BOUNTY_DATA_DIR")}
+        self._env = {key: os.environ.get(key)
+                     for key in ("BOUNTY_CACHE", "BOUNTY_DATA_DIR", "BOUNTY_TIMEOUT")}
+        os.environ.pop("BOUNTY_TIMEOUT", None)
         os.environ["BOUNTY_CACHE"] = os.path.join(self.tmp, "cache")
         data = Path(self.tmp) / "data"
         data.mkdir()
@@ -86,10 +89,17 @@ class Sandbox(unittest.TestCase):
         japan.OPENER = no_network
         japan.time.sleep = lambda seconds: self.sleeps.append(seconds)
         japan._GLOSS = None
+        japan._LAST_REQUEST.clear()
+        # the fallback cache folder of the tests: never the real temporary folder,
+        # which can hold pages read by a real run on this machine
+        self._fallback = japan.fallback_cache_dir
+        self.fallback = Path(self.tmp) / "fallback"
+        japan.fallback_cache_dir = lambda: self.fallback
 
     def tearDown(self):
         japan.OPENER = self._opener
         japan.time.sleep = self._sleep
+        japan.fallback_cache_dir = self._fallback
         for key, value in self._env.items():
             if value is None:
                 os.environ.pop(key, None)
@@ -395,7 +405,7 @@ class Network(Sandbox):
         first = japan.http_get(self.URL, japan.TTL_DAILY_S, ctx)
         self.assertFalse(first["from_cache"])
         self.assertEqual(seen[0][1], "bounty-skill/0.1 (+https://bountypedia.com)")
-        self.assertEqual(seen[0][2], 30)
+        self.assertEqual(seen[0][2], 10)
         again = japan.http_get(self.URL, japan.TTL_DAILY_S, ctx)
         self.assertTrue(again["from_cache"])
         self.assertEqual(len(seen), 1)                  # the 20 h cache answered
@@ -572,8 +582,9 @@ class CardAndSetCommands(Sandbox):
     def test_card_not_on_the_page(self):
         self.seed()
         code, out, _ = self.run_cli("card", "OP18-050", "--offline", "--fx", "EUR=160,USD=150")
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)           # no row is an answer: the text says so
         self.assertIn("No row for OP18-050", out)
+        self.assertNotIn(" JPY", out.split("No row for")[1])
 
     def test_set_command_sorts_by_asking_price(self):
         self.seed()
@@ -761,7 +772,8 @@ class LandedCost(Sandbox):
                 self.landed(**{key: 0})
         code, out, err = self.run_cli("landed", "--price-jpy", "1000", "--to", "FR",
                                       "--shipping-jpy", "-5000", "--fx", self.FX)
-        self.assertEqual(code, 1)
+        self.assertEqual(code, japan.EXIT_STOP)
+        self.assertTrue(err.startswith("STOP: "))
         self.assertIn("--shipping-jpy cannot be negative", err)
         self.assertNotIn("LANDED COST", out)
 
@@ -824,8 +836,8 @@ class LandedCost(Sandbox):
                                     "--shipping-jpy", "3000", "--fx", self.FX, "--json")
         self.assertEqual(json.loads(out)["destination"]["code"], "GB")
         code, _, err = self.run_cli("landed", "--price-jpy", "100", "--to", "BR", "--fx", self.FX)
-        self.assertEqual(code, 1)
-        self.assertIn("No table for destination", err)
+        self.assertEqual(code, 2)
+        self.assertTrue(err.startswith("STOP: No table for destination"))
 
 
 class ReferralLink(Sandbox):
@@ -969,8 +981,565 @@ class TestOlderCards(unittest.TestCase):
             japan.normalize_code("C-A2")
         text = str(caught.exception)
         self.assertIn("is not a card number of the modern game", text)
-        self.assertIn("A card from before 2022", text)
-        self.assertIn("links.py card <code> --lang jp of the bounty skill", text)
+        self.assertIn("under Carddass Hyper Battle: a collection from before 2022", text)
+        self.assertIn("links.py card C-A2 --lang jp of the bounty skill", text)
+
+
+def tunnel_refused(request, timeout=None):
+    raise urllib.error.URLError(OSError("Tunnel connection failed: 403 Forbidden"))
+
+
+class CacheFolder(Sandbox):
+    """The cache folder never stops the tool: fallback folder, then no cache."""
+
+    URL = "https://yuyu-tei.jp/sell/opc/s/op01"
+
+    def unwritable(self, name):
+        """A folder path that cannot be made: it sits under a plain file."""
+        blocker = Path(self.tmp) / ("file-" + name)
+        blocker.write_text("not a folder", encoding="utf-8")
+        return blocker / "cache"
+
+    def serve_op01(self):
+        def serve(request, timeout=None):
+            self.calls.append(request.full_url)
+            return FakeResponse(fixture("yuyutei_sell_op01_cut.html").encode("utf-8"))
+        japan.OPENER = serve
+
+    def test_offline_read_creates_no_folder(self):
+        code, out, err = self.run_cli("card", "OP18-119", "--offline", "--fx", "EUR=160,USD=150")
+        self.assertEqual(code, japan.EXIT_OFFLINE)
+        self.assertFalse(Path(os.environ["BOUNTY_CACHE"]).exists())
+        self.assertFalse(self.fallback.exists())
+
+    def test_offline_with_an_unwritable_cache_is_one_line_not_a_traceback(self):
+        os.environ["BOUNTY_CACHE"] = str(self.unwritable("a"))
+        japan.fallback_cache_dir = lambda: self.unwritable("b")
+        code, out, err = self.run_cli("card", "OP05-119", "--offline")
+        self.assertEqual(code, japan.EXIT_OFFLINE)
+        self.assertEqual(out, "")
+        self.assertTrue(err.startswith("STOP: Offline: no cached copy of"))
+        self.assertEqual(err.count("\n"), 1)
+        self.assertNotIn("Traceback", err)
+
+    def test_offline_run_on_a_filled_cache_writes_nothing(self):
+        self.seed()
+        folder = Path(os.environ["BOUNTY_CACHE"])
+        before = sorted((p.name, p.stat().st_mtime) for p in folder.iterdir())
+        code, _, _ = self.run_cli("card", "OP18-119", "--offline")
+        self.assertEqual(code, 0)
+        after = sorted((p.name, p.stat().st_mtime) for p in folder.iterdir())
+        self.assertEqual(before, after)
+        self.assertFalse(self.fallback.exists())
+
+    def test_offline_never_writes_the_cache(self):
+        self.seed()
+        real = japan._write_cache_files
+
+        def forbidden(files):
+            raise AssertionError("--offline wrote " + ", ".join(sorted(files)))
+
+        real_remember = japan.remember_sets
+
+        def remember(sets, fetched_at):
+            raise AssertionError("--offline saved the set list again")
+
+        japan._write_cache_files = forbidden
+        japan.remember_sets = remember      # the fixture pages hold fewer sets than a real one
+        try:
+            for argv in (("sets", "--offline"), ("card", "OP18-119", "--offline")):
+                code, out, err = self.run_cli(*argv)
+                self.assertEqual(code, 0, (argv, err))
+        finally:
+            japan._write_cache_files = real
+            japan.remember_sets = real_remember
+
+    def test_a_named_folder_is_read_alone(self):
+        # a page in the shared temporary folder is not read when BOUNTY_CACHE names a folder
+        # that can be written: runs stay hermetic and the user's choice holds
+        os.environ["BOUNTY_CACHE"] = str(self.fallback)
+        japan.cache_put(self.URL, fixture("yuyutei_sell_op01_cut.html"), "2026-12-21T05:00:00Z")
+        os.environ["BOUNTY_CACHE"] = os.path.join(self.tmp, "named")
+        self.assertIsNone(japan.cache_get(self.URL))
+        with self.assertRaises(japan.CacheMiss):
+            japan.http_get(self.URL, japan.TTL_DAILY_S, japan.Context(offline=True))
+        os.environ["BOUNTY_CACHE"] = str(self.unwritable("named"))
+        self.assertIsNotNone(japan.cache_get(self.URL), "an unwritable named folder: the temp copy is read")
+
+    def test_the_current_folder_is_never_the_fallback(self):
+        cwd = os.getcwd()
+        os.chdir(self.tmp)
+        try:
+            with unittest.mock.patch.object(japan.tempfile, "gettempdir", return_value=self.tmp):
+                self.assertIsNone(self._fallback())
+            with unittest.mock.patch.object(japan.tempfile, "gettempdir", return_value=os.path.join(self.tmp, "t")):
+                self.assertEqual(self._fallback(), Path(self.tmp) / "t" / "bounty-skill")
+        finally:
+            os.chdir(cwd)
+
+    def test_a_fallback_another_user_owns_is_not_used(self):
+        folder = Path(self.tmp) / "t" / "bounty-skill"
+        folder.mkdir(parents=True)
+        mine = os.stat(str(folder)).st_uid
+        with unittest.mock.patch.object(japan.os, "getuid", create=True, return_value=mine + 1), \
+                unittest.mock.patch.object(japan.tempfile, "gettempdir", return_value=os.path.join(self.tmp, "t")):
+            self.assertFalse(japan.owned_by_me(folder))
+            self.assertIsNone(self._fallback())
+
+    def test_bounty_cache_comes_first(self):
+        japan.cache_put(self.URL, "<html>card-product</html>", "2026-12-21T05:00:00Z")
+        body, _ = japan._cache_paths(self.URL)
+        self.assertEqual(body.parent, Path(os.environ["BOUNTY_CACHE"]))
+        self.assertFalse(self.fallback.exists())
+
+    def test_unwritable_cache_falls_back_to_the_temporary_folder(self):
+        os.environ["BOUNTY_CACHE"] = str(self.unwritable("a"))
+        self.serve_op01()
+        ctx = japan.Context()
+        page = japan.http_get(self.URL, japan.TTL_DAILY_S, ctx, expect=japan.YUYU_MARKS)
+        self.assertFalse(page["from_cache"])
+        self.assertEqual(ctx.notes, [])
+        self.assertTrue(any(p.name.endswith(".body") for p in self.fallback.iterdir()))
+        again = japan.http_get(self.URL, japan.TTL_DAILY_S, japan.Context(), expect=japan.YUYU_MARKS)
+        self.assertTrue(again["from_cache"])
+        self.assertEqual(len(self.calls), 1)        # the copy in the fallback folder answered
+
+    def test_no_folder_at_all_runs_without_a_cache_and_says_it_once(self):
+        os.environ["BOUNTY_CACHE"] = str(self.unwritable("a"))
+        japan.fallback_cache_dir = lambda: self.unwritable("b")
+        self.serve_op01()
+        ctx = japan.Context()
+        japan.http_get(self.URL, japan.TTL_DAILY_S, ctx, expect=japan.YUYU_MARKS)
+        page = japan.http_get("https://yuyu-tei.jp/buy/opc/s/op01", japan.TTL_DAILY_S, ctx,
+                              expect=japan.YUYU_MARKS)
+        self.assertIn("card-product", page["text"])
+        self.assertTrue(self.sleeps and 1.5 < self.sleeps[-1] <= 2.0)   # the 2 s gap holds
+        self.assertEqual(len(ctx.notes), 1)
+        self.assertIn("could not be saved in the cache", ctx.notes[0])
+        self.assertIn("BOUNTY_CACHE", ctx.notes[0])
+        self.assertIsNone(japan.cache_dir())
+        with japan.host_slot("yuyu-tei.jp"):        # no folder, so no lock, and no error
+            pass
+
+    def test_card_command_without_any_cache_folder(self):
+        os.environ["BOUNTY_CACHE"] = str(self.unwritable("a"))
+        japan.fallback_cache_dir = lambda: self.unwritable("b")
+        fixtures = {
+            japan.YUYU_SELL.format(slug="op18"): fixture("yuyutei_sell_op18_cut.html"),
+            japan.YUYU_BUY.format(slug="op18"): fixture("yuyutei_buy_op18_cut.html"),
+        }
+
+        def serve(request, timeout=None):
+            self.calls.append(request.full_url)
+            return FakeResponse(fixtures[request.full_url].encode("utf-8"))
+
+        japan.OPENER = serve
+        code, out, err = self.run_cli("card", "OP18-119", "--fx", "EUR=160,USD=150")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.count("could not be saved in the cache"), 1)
+        self.assertIn("retail asking price", out)
+
+
+class HomeFolder(Sandbox):
+    """No home folder: a candidate that needs it is skipped, nothing crashes."""
+
+    def setUp(self):
+        super().setUp()
+        self._home = japan.Path.__dict__.get("home")
+
+    def tearDown(self):
+        self.restore_home()
+        super().tearDown()
+
+    def restore_home(self):
+        if self._home is None:
+            if "home" in japan.Path.__dict__:
+                delattr(japan.Path, "home")
+        else:
+            setattr(japan.Path, "home", self._home)
+
+    def no_home(self, error):
+        def raise_it(*args, **kwargs):
+            raise error
+        japan.Path.home = staticmethod(raise_it)
+
+    def test_a_relative_home_is_no_home(self):
+        for value in (Path("~"), Path(""), Path("relative/home")):
+            japan.Path.home = staticmethod(lambda value=value: value)
+            self.assertIsNone(japan.home_dir(), repr(value))
+        self.restore_home()
+
+    def test_home_dir_returns_none_on_each_failure(self):
+        for error in (RuntimeError("Could not determine home directory."), KeyError("getpwuid"),
+                      OSError("no profile")):
+            self.no_home(error)
+            self.assertIsNone(japan.home_dir(), repr(error))
+        self.restore_home()
+        self.assertIsNotNone(japan.home_dir())
+
+    def test_no_home_and_no_bounty_cache_uses_the_temporary_folder(self):
+        self.no_home(KeyError("getpwuid(): uid not found"))
+        os.environ.pop("BOUNTY_CACHE", None)
+        self.assertEqual(japan.cache_candidates(), [self.fallback])
+        code, _, err = self.run_cli("card", "OP05-119", "--offline")
+        self.assertEqual(code, japan.EXIT_OFFLINE)
+        self.assertTrue(err.startswith("STOP: "))
+        code, out, err = self.run_cli("landed", "--price-jpy", "1000", "--to", "FR",
+                                      "--shipping-jpy", "2000", "--fx", "EUR=160,USD=150")
+        self.assertEqual(code, 0, err)
+
+    def test_home_is_asked_only_when_no_copy_of_the_card_list_was_found(self):
+        asked = []
+        real = japan.home_dir
+        japan.home_dir = lambda: asked.append(1) or None
+        try:
+            paths = japan.index_candidates()
+            self.assertEqual(asked, [])                 # BOUNTY_DATA_DIR holds the copy
+            os.environ["BOUNTY_DATA_DIR"] = str(Path(self.tmp) / "nowhere")
+            japan.index_candidates()
+            self.assertEqual(asked, [])                 # the copy next to the skill is found
+            fake = Path(self.tmp) / "lone" / "bounty-japan" / "scripts" / "japan.py"
+            real_file = japan.__file__
+            japan.__file__ = str(fake)
+            try:
+                paths = japan.index_candidates()
+                self.assertEqual(asked, [1])            # nothing found: now the home folder
+                ctx = japan.Context()
+                self.assertIsNone(japan.load_index(ctx))
+                self.assertIn("card index not found", ctx.notes[0])
+                self.assertNotIn("copy the file to", ctx.notes[0])
+            finally:
+                japan.__file__ = real_file
+        finally:
+            japan.home_dir = real
+        self.assertTrue(paths)
+
+
+class Timeouts(Sandbox):
+    def test_default_and_bounty_timeout(self):
+        self.assertEqual(japan.timeout_s(), 10)
+        for raw, expected in (("25", 25.0), (" 4.5 ", 4.5), ("abc", 10), ("-3", 10), ("0", 10),
+                              ("nan", 10), ("inf", 10), ("", 10)):
+            os.environ["BOUNTY_TIMEOUT"] = raw
+            self.assertEqual(japan.timeout_s(), expected, raw)
+
+    def test_the_request_uses_it(self):
+        seen = []
+
+        def serve(request, timeout=None):
+            seen.append(timeout)
+            return FakeResponse(fixture("yuyutei_sell_op01_cut.html").encode("utf-8"))
+
+        japan.OPENER = serve
+        os.environ["BOUNTY_TIMEOUT"] = "3"
+        japan.http_get("https://yuyu-tei.jp/sell/opc/s/op01", japan.TTL_DAILY_S, japan.Context())
+        self.assertEqual(seen, [3.0])
+
+
+class BlockedByTheSandbox(Sandbox):
+    """A refused tunnel, a name that does not resolve, a timeout: exit 5, one fixed line."""
+
+    URL = "https://yuyu-tei.jp/sell/opc/s/op01"
+    SENTENCE = ("The sandbox or the network blocks yuyu-tei.jp. Allow yuyu-tei.jp, "
+                "www.ecb.europa.eu, or run with --offline.")
+
+    def failing(self, error):
+        def fail(request, timeout=None):
+            self.calls.append(request.full_url)
+            raise error
+        return fail
+
+    def test_each_kind_gives_the_sentence_and_no_retry(self):
+        cases = (
+            urllib.error.URLError(OSError("Tunnel connection failed: 403 Forbidden")),
+            urllib.error.URLError(japan.socket.gaierror(11001, "getaddrinfo failed")),
+            urllib.error.URLError(japan.socket.timeout("timed out")),
+            japan.socket.timeout("The read operation timed out"),
+            urllib.error.URLError("[Errno -3] Temporary failure in name resolution"),
+        )
+        for error in cases:
+            self.calls[:] = []
+            japan.OPENER = self.failing(error)
+            with self.assertRaises(japan.NoNetwork) as caught:
+                japan.http_get(self.URL, japan.TTL_DAILY_S, japan.Context())
+            self.assertEqual(str(caught.exception), self.SENTENCE, repr(error))
+            self.assertEqual(caught.exception.exit_code, 5)
+            self.assertEqual(len(self.calls), 1, repr(error))
+
+    def test_a_refused_tunnel_starts_no_pause(self):
+        japan.OPENER = self.failing(urllib.error.URLError(
+            OSError("Tunnel connection failed: 403 Forbidden")))
+        with self.assertRaises(japan.NoNetwork):
+            japan.http_get(self.URL, japan.TTL_DAILY_S, japan.Context())
+        self.assertNotIn("blocked_until", japan._load_host_state().get("yuyu-tei.jp", {}))
+
+    def test_a_proxy_that_wants_credentials_starts_no_pause(self):
+        japan.OPENER = self.failing(urllib.error.HTTPError(
+            self.URL, 407, "Proxy Authentication Required", {}, None))
+        with self.assertRaises(japan.NoNetwork) as caught:
+            japan.http_get(self.URL, japan.TTL_DAILY_S, japan.Context())
+        self.assertEqual(str(caught.exception), self.SENTENCE)
+        self.assertNotIn("blocked_until", japan._load_host_state().get("yuyu-tei.jp", {}))
+
+    def test_the_host_is_not_tried_again_in_the_same_run(self):
+        japan.OPENER = self.failing(urllib.error.URLError(japan.socket.timeout("timed out")))
+        ctx = japan.Context()
+        with self.assertRaises(japan.NoNetwork):
+            japan.http_get(self.URL, japan.TTL_DAILY_S, ctx)
+        with self.assertRaises(japan.NoNetwork):
+            japan.http_get("https://yuyu-tei.jp/buy/opc/s/op01", japan.TTL_DAILY_S, ctx)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_the_ecb_host_is_named_as_it_is(self):
+        japan.OPENER = tunnel_refused
+        with self.assertRaises(japan.NoNetwork) as caught:
+            japan.http_get(japan.ECB_URL, japan.TTL_DAILY_S, japan.Context())
+        self.assertTrue(str(caught.exception).startswith(
+            "The sandbox or the network blocks www.ecb.europa.eu. Allow yuyu-tei.jp, "
+            "www.ecb.europa.eu, or run with --offline."))
+
+    def test_a_refused_connection_is_the_sentence_with_no_retry(self):
+        # the stand-in for "no network" (a proxy on a closed port), as in prices.py and costs.py
+        for error in (urllib.error.URLError(ConnectionRefusedError(10061, "No connection could be made")),
+                      urllib.error.URLError(OSError("[WinError 10061] Aucune connexion n'a pu être établie")),
+                      urllib.error.URLError(OSError("[Errno 101] Network is unreachable"))):
+            self.calls[:] = []
+            japan.OPENER = self.failing(error)
+            with self.assertRaises(japan.NoNetwork) as caught:
+                japan.http_get(self.URL, japan.TTL_DAILY_S, japan.Context())
+            self.assertEqual(len(self.calls), 1, repr(error))
+            self.assertEqual(str(caught.exception), self.SENTENCE, repr(error))
+        self.assertNotIn("blocked_until", japan._load_host_state().get("yuyu-tei.jp", {}))
+
+    def test_a_broken_answer_is_one_line(self):
+        japan.OPENER = self.failing(japan.http.client.IncompleteRead(b"partial"))
+        with self.assertRaises(japan.NoNetwork):
+            japan.http_get(self.URL, japan.TTL_DAILY_S, japan.Context())
+
+    def test_a_stale_copy_is_used_and_dated(self):
+        japan.cache_put(self.URL, fixture("yuyutei_sell_op01_cut.html"), "2026-12-01T00:00:00Z")
+        japan.OPENER = tunnel_refused
+        ctx = japan.Context()
+        page = japan.http_get(self.URL, japan.TTL_DAILY_S, ctx)
+        self.assertTrue(page["from_cache"] and page["stale"])
+        self.assertTrue(any("2026-12-01 00:00 UTC" in note for note in ctx.notes))
+
+    def test_card_command_stops_with_the_sentence(self):
+        japan.OPENER = tunnel_refused
+        code, out, err = self.run_cli("card", "OP01-120", "--fx", "EUR=160,USD=150")
+        self.assertEqual(code, japan.EXIT_NETWORK)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "STOP: " + self.SENTENCE + "\n")
+
+    def test_card_command_json_names_the_exit_code(self):
+        japan.OPENER = tunnel_refused
+        code, out, _ = self.run_cli("card", "OP01-120", "--fx", "EUR=160,USD=150", "--json")
+        self.assertEqual(code, 5)
+        data = json.loads(out)
+        self.assertEqual((data["exit_code"], data["kind"], data["blocked"]), (5, "NoNetwork", False))
+        self.assertTrue(data["network_blocked"])
+        self.assertEqual(data["error"], self.SENTENCE)
+
+    def test_landed_without_rates_stops_with_the_sentence_and_names_fx(self):
+        japan.OPENER = tunnel_refused
+        code, out, err = self.run_cli("landed", "--price-jpy", "1000", "--to", "FR",
+                                      "--shipping-jpy", "2000")
+        self.assertEqual(code, japan.EXIT_NETWORK)
+        self.assertTrue(err.startswith(
+            "STOP: The sandbox or the network blocks www.ecb.europa.eu. Allow yuyu-tei.jp, "
+            "www.ecb.europa.eu, or run with --offline."))
+        self.assertIn("--fx EUR=<yen for one EUR>", err)
+        self.assertEqual(err.count("\n"), 1)
+        self.assertNotIn("LANDED COST", out)
+
+    def test_landed_offline_without_rates_is_exit_4(self):
+        code, _, err = self.run_cli("landed", "--price-jpy", "1000", "--to", "FR",
+                                    "--shipping-jpy", "2000", "--offline")
+        self.assertEqual(code, japan.EXIT_OFFLINE)
+        self.assertIn("no cached copy", err)
+        self.assertIn("--fx EUR=", err)
+        self.assertEqual(self.calls, [])
+
+    def test_card_still_prices_in_yen_when_only_the_rates_are_blocked(self):
+        pages = {
+            japan.YUYU_SELL.format(slug="op18"): fixture("yuyutei_sell_op18_cut.html"),
+            japan.YUYU_BUY.format(slug="op18"): fixture("yuyutei_buy_op18_cut.html"),
+        }
+
+        def serve(request, timeout=None):
+            if request.full_url == japan.ECB_URL:
+                tunnel_refused(request, timeout)
+            return FakeResponse(pages[request.full_url].encode("utf-8"))
+
+        japan.OPENER = serve
+        code, out, _ = self.run_cli("card", "OP18-119")
+        self.assertEqual(code, 0)
+        self.assertIn("The sandbox or the network blocks www.ecb.europa.eu", out)
+        self.assertIn("JPY", out)
+
+
+class HostLock(Sandbox):
+    def setUp(self):
+        super().setUp()
+        self._wait = japan.LOCK_WAIT_S
+        japan.LOCK_WAIT_S = -1          # the deadline is already past: no busy wait in tests
+
+    def tearDown(self):
+        japan.LOCK_WAIT_S = self._wait
+        super().tearDown()
+
+    def lock_aged(self, seconds):
+        lock = japan.cache_dir() / "japan-yuyu-tei.jp.lock"
+        lock.write_text("left behind", encoding="utf-8")
+        old = japan.time.time() - seconds
+        os.utime(str(lock), (old, old))
+        return lock
+
+    def test_a_lock_older_than_two_minutes_is_replaced(self):
+        lock = self.lock_aged(130)
+        with japan.host_slot("yuyu-tei.jp"):
+            self.assertGreater(lock.stat().st_mtime, japan.time.time() - 60)
+        self.assertFalse(lock.exists())
+        self.assertEqual(self.sleeps, [])
+
+    def test_a_younger_lock_is_waited_for_briefly_then_left_alone(self):
+        lock = self.lock_aged(100)
+        with japan.host_slot("yuyu-tei.jp"):
+            pass
+        self.assertTrue(lock.exists())          # it belongs to another run: not removed
+        self.assertEqual(self.sleeps, [])
+
+    def test_the_wait_is_short(self):
+        self.assertLessEqual(self._wait, 10)
+        self.assertEqual(japan.LOCK_STALE_S, 120)
+
+
+class ExitCodes(Sandbox):
+    """0 done, 2 refused input (STOP:), 3 the site refused, 4 offline miss, 5 blocked."""
+
+    def test_offline_miss_is_4(self):
+        code, _, err = self.run_cli("set", "op05", "--offline")
+        self.assertEqual(code, 4)
+        self.assertTrue(err.startswith("STOP: Offline: no cached copy"))
+
+    def test_site_refusal_is_3(self):
+        def refuse(request, timeout=None):
+            raise urllib.error.HTTPError(request.full_url, 429, "Too Many Requests", {}, None)
+
+        japan.OPENER = refuse
+        code, _, err = self.run_cli("set", "op05")
+        self.assertEqual(code, 3)
+        self.assertTrue(err.startswith("STOP: yuyu-tei.jp refused the request (HTTP 429)"))
+
+    def test_refused_inputs_are_2_and_one_line(self):
+        for argv in (("card", "ZZZ"), ("set", "%%"), ("landed", "--price-jpy", "abc", "--to", "FR"),
+                     ("landed", "--to", "FR"), ("card",), ("nonsense",), ("terms", "--group", "x")):
+            code, out, err = self.run_cli(*argv)
+            self.assertEqual(code, 2, argv)
+            self.assertTrue(err.startswith("STOP: "), (argv, err))
+            self.assertEqual(err.count("\n"), 1, (argv, err))
+            self.assertNotIn("Traceback", err)
+            self.assertNotIn("usage:", err)
+
+    def test_no_command_prints_the_help_and_stops(self):
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2)
+        self.assertIn("usage: japan.py", out)
+        self.assertTrue(err.startswith("STOP: No command given."))
+
+    def test_help_names_the_codes_the_hosts_and_the_variables(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            japan.main(["--help"])
+        flat = " ".join(out.getvalue().split())
+        for text in ("4 --offline and the page is not in the cache", "5 the network or the sandbox",
+                     "yuyu-tei.jp, www.ecb.europa.eu", "BOUNTY_CACHE", "BOUNTY_TIMEOUT"):
+            self.assertIn(text, flat)
+
+    def test_help_and_version_still_exit_0(self):
+        for argv in (["--help"], ["--version"], ["card", "--help"]):
+            with self.assertRaises(SystemExit) as caught:
+                self.run_cli(*argv)
+            self.assertEqual(caught.exception.code, 0, argv)
+
+    def test_a_bug_ends_in_one_line_not_a_traceback(self):
+        real = japan.cmd_terms
+
+        def broken(args):
+            raise KeyError("oops")
+
+        japan.cmd_terms = broken
+        try:
+            code, out, err = self.run_cli("terms")
+        finally:
+            japan.cmd_terms = real
+        self.assertEqual(code, 2)
+        self.assertTrue(err.startswith("STOP: internal error in japan.py (KeyError"))
+        self.assertEqual(err.count("\n"), 1)
+
+
+class CodeRefusals(Sandbox):
+    """The sentence about cards from before 2022 only when the card list says so."""
+
+    def setUp(self):
+        super().setUp()
+        index = Path(os.environ["BOUNTY_DATA_DIR"]) / "cards-index.json"
+        data = json.loads(index.read_text(encoding="utf-8"))
+        data["lines"]["hyper-battle"] = {"name": "Carddass Hyper Battle", "era": "vintage"}
+        data["cards"].append({"c": "C-A2", "n": "Zoro", "s": "hyper-battle/promos", "g": "c-a2",
+                              "ja": "ゾロ", "r": "Promo"})
+        index.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    def refusal(self, text):
+        with self.assertRaises(japan.ToolError) as caught:
+            japan.normalize_code(text)
+        self.assertEqual(caught.exception.exit_code, 2)
+        message = str(caught.exception)
+        self.assertNotIn("\n", message)
+        return message
+
+    def test_unknown_text_gets_the_expected_forms_only(self):
+        message = self.refusal("ZZZ")
+        self.assertEqual(message, "'ZZZ' is not a card number of the modern game. Expected forms: "
+                                  "OP05-119, ST13-003, EB01-006, PRB01-001, P-045.")
+
+    def test_empty_text(self):
+        for text in ("", "   "):
+            message = self.refusal(text)
+            self.assertTrue(message.startswith("No card number given."))
+            self.assertNotIn("2022", message)
+
+    def test_a_graded_title_names_the_code_and_the_grade(self):
+        message = self.refusal("OP05-119 PSA 10")
+        self.assertIn("The text holds OP05-119: run the command with OP05-119 alone.", message)
+        self.assertIn("The grade (PSA 10) is not part of a code", message)
+        self.assertNotIn("2022", message)
+        message = self.refusal("ＯＰ０５－１１９ ＢＧＳ９.５")
+        self.assertIn("The text holds OP05-119", message)
+        self.assertIn("(BGS 9.5)", message)
+
+    def test_other_words_around_a_code(self):
+        message = self.refusal("OP05-119 Japanese parallel")
+        self.assertIn("The text holds OP05-119", message)
+        self.assertIn("The other words are not part of a code.", message)
+        self.assertNotIn("grade", message)
+
+    def test_a_code_the_card_list_files_before_2022(self):
+        message = self.refusal("C-A2")
+        self.assertIn("under Carddass Hyper Battle: a collection from before 2022", message)
+        self.assertIn("links.py card C-A2 --lang jp", message)
+
+    def test_a_modern_looking_code_is_never_called_old(self):
+        for text in ("OP5-1190", "XY01-001", "P-45"):
+            self.assertNotIn("2022", self.refusal(text), text)
+
+    def test_cli_line(self):
+        code, out, err = self.run_cli("card", "OP05-119 PSA 10")
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertTrue(err.startswith("STOP: 'OP05-119 PSA 10' is not a card number. The text "
+                                       "holds OP05-119"))
+        self.assertEqual(err.count("\n"), 1)
 
 
 if __name__ == "__main__":
