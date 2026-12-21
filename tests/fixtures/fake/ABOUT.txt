@@ -1,0 +1,18 @@
+Fixtures for tests/test_fake.py (skill bounty-check, tool fakecheck.py). All offline.
+
+cards-index.json
+  61 cards cut on 2026-12-21 from the real Bountypedia card index
+  (skills/bounty/data/cards-index.json, generated 2026-12-21, source https://bountypedia.com).
+  Same shape as the full index. Rows are real and unchanged. Codes kept:
+  OP05-119 (10 versions), OP05-001, OP05-002, OP05-060, OP01-001, OP01-026, OP06-118,
+  OP11-118, OP11-119, P-001, P-080, ST01-001, EB01-061, EB02-005, C-A2 (vintage), four
+  vintage cards that share the code "1" and two Panini cards with the rarity "Metal".
+  Only the "note" and "counts" fields were rewritten.
+  Because the cut keeps four OP05 codes, the fixture's OP05 range is 001 to 119 with gaps.
+
+listing-clean.json, listing-scam.json
+  MADE UP for the tests on 2026-12-21. They are not real listings. Prices, seller
+  figures and wording were invented to exercise the scoring. The market price in them
+  is a made-up user-supplied figure, not a quote from any market.
+
+No network response is stored here: fakecheck.py never uses the network.

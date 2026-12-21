@@ -1,0 +1,42 @@
+Fixtures for tests/test_price.py (skill bounty, tool prices.py).
+
+Where they come from
+  Small cuts of the real public files, fetched on 2026-12-21 with the tool itself
+  (User-Agent "bounty-skill/0.1 (+https://bountypedia.com)", one request per file):
+    https://tcgcsv.com/tcgplayer/68/groups
+    https://tcgcsv.com/tcgplayer/68/{groupId}/products and /prices
+      groups 23213 OP05, 23368 OP05 ANN, 23589 OP09, 23590 OP09 ANN, 23496 PRB01,
+      24305 PRB02, 24241 OP11, 24303 OP13, 17675 OP-PR
+    https://tcgcsv.com/last-updated.txt                      (2026-12-20T20:05:43+0000)
+    https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_18.json          (created 2026-12-21T02:47:01+0100)
+    https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_18.json    (created 2026-12-20T09:48:14+0100)
+    https://downloads.s3.cardmarket.com/productCatalog/productList/products_nonsingles_18.json (created 2026-12-20T09:48:14+0100)
+    https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml                              (rates of 2026-12-18)
+
+What was cut
+  TCGplayer products: only the card numbers OP05-119, OP05-100, OP05-001, OP09-004, OP09-118,
+    OP09-051, OP01-006, OP13-080, OP13-118 plus the sealed products of each group. Each product
+    keeps productId, name, groupId, url and the Number and Rarity entries of extendedData.
+    Card text and image links were dropped. Prices: the rows of those products, unchanged.
+  Groups: 14 of the 92 groups.
+  Cardmarket singles: every product named with one of the numbers OP05-119, OP05-100, OP09-004,
+    OP09-118, OP09-051, OP01-006, OP13-080, OP13-118, in all expansions, unchanged.
+  Cardmarket non-singles: the products of expansions 5426, 5481, 5755, 5887, 5565, 5979
+    (one "Lots" product kept per expansion to test that lots are left out).
+  Cardmarket price guide: the rows of the products above, unchanged.
+  index/cards-index.json: the OP05-119 and OP09-004 entries of the Bountypedia card index.
+
+Layout
+  The files use the cache names of the tool (host + path), with a .meta.json sidecar that keeps
+  the Last-Modified header of the day. The tests copy this folder into a temporary cache and
+  run the tool with --offline. No price was edited by hand.
+
+Why these cards
+  OP05-119 Monkey.D.Luffy: ten TCGplayer printings from 19.66 USD to 13,000 USD, a Manga with
+    no recent sales, English, Japanese and unknown-language Cardmarket expansions.
+  OP09-004 Shanks: pairing by product id order swaps Manga, Alternate Art and Wanted Poster.
+  OP05-100 Enel: the SP ratio is outside the sanity window, the tool must refuse.
+  OP09-118 Gol.D.Roger: the Manga has no TCGplayer price row, the tool must refuse.
+  OP13-080, OP13-118, OP01-006: same-rank variants and irregular Cardmarket order.
+
+These cuts are test data. Do not republish the full source files.

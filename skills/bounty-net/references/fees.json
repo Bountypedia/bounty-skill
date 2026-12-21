@@ -1,0 +1,635 @@
+{
+  "schema": 1,
+  "title": "bounty-net: marketplace fees, proxy fees, import rules",
+  "compiled": "2026-12-21",
+  "stale_after_days": 30,
+  "statuses": ["primary", "third-party, verify"],
+  "how_to_read": [
+    "Every fee line and every import rule has a source URL, the date it was checked and a status.",
+    "status 'primary': the official page was read on the checked date.",
+    "status 'third-party, verify': the number comes from a search summary, a guide or another tool. Read the official page before you rely on it.",
+    "A null number with ask = 'unknown, ask the user' means no sourced number was found. The tool asks for a flag and does not guess.",
+    "Amounts and rates are strings so that the tool can do exact decimal math. Rates are fractions: 0.1325 is 13.25%.",
+    "To update: change the number, the rule text, the source and the checked date. The tool warns when a line is older than stale_after_days."
+  ],
+  "venues": {
+    "ebay-us": {
+      "name": "eBay US",
+      "currency": "USD",
+      "aliases": ["ebay", "ebay.com", "ebayus"],
+      "seller_profile": "Seller with no Store subscription, trading card singles category.",
+      "good_for": "Largest reach, buyers worldwide. Sold listings are the public reference for graded cards. The fee is charged on everything the buyer pays, sales tax included.",
+      "payment_processing": "Included in the final value fee. No separate line.",
+      "fees": [
+        {
+          "id": "final_value_fee",
+          "label": "Final value fee",
+          "kind": "percent",
+          "base": "order_total",
+          "tiers": [
+            {"up_to": "7500", "rate": "0.1325"},
+            {"up_to": null, "rate": "0.0235"}
+          ],
+          "overridable": true,
+          "rule": "13.25% of the total sale amount (item + shipping + buyer sales tax) up to 7,500 USD per item, 2.35% on the part above 7,500 USD.",
+          "source": "https://export.ebay.com/en/resources/seller-news/releases-archive/2025-january-seller-update/fees-and-financials/",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "From eBay's January 2025 seller update, read through a search summary. No 2026 change was found for the US. Current page to check: https://www.ebay.com/help/selling/fees-credits-invoices/selling-fees?id=4822"
+        },
+        {
+          "id": "per_order_fee",
+          "label": "Per-order fee",
+          "kind": "fixed",
+          "base": "order_total",
+          "bands": [
+            {"up_to": "10", "amount": "0.30"},
+            {"up_to": null, "amount": "0.40"}
+          ],
+          "rule": "0.30 USD per order when the order total is 10 USD or less, 0.40 USD above.",
+          "source": "https://www.ebay.com/help/selling/fees-credits-invoices/selling-fees?id=4822",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "Search summary of the eBay help page, and the fee file of the card-skill reference pack (checked 2026-12-02). Not read on the official page."
+        }
+      ],
+      "not_included": [
+        "International fee when the buyer is in another country",
+        "Promoted listing fees",
+        "Store subscription and insertion fees",
+        "Extra fee points for accounts rated below standard",
+        "Currency conversion on payout"
+      ],
+      "notes": [
+        "A promotion page from 2025 gave 50% off the final value fee on singles sold for 1,000 USD or more (https://pages.ebay.com/promo/2025/tc-singles). It may have ended. It is not applied here."
+      ]
+    },
+    "ebay-uk": {
+      "name": "eBay UK",
+      "currency": "GBP",
+      "aliases": ["ebay.co.uk", "ebayuk", "ebay-gb"],
+      "seller_profile": "Business seller rate card. The rate for private sellers was not confirmed.",
+      "good_for": "Buyers in the United Kingdom, prices in GBP.",
+      "payment_processing": "Included in the final value fee. No separate line.",
+      "fees": [
+        {
+          "id": "final_value_fee",
+          "label": "Final value fee",
+          "kind": "percent",
+          "base": "order_total",
+          "rate": null,
+          "ask": "unknown, ask the user",
+          "overridable": true,
+          "rule": "A percentage of the total sale amount (item + postage + taxes) that depends on the category. The percentage for trading cards was not found.",
+          "source": "https://www.ebay.co.uk/help/selling/fees-credits-invoices/business-selling-fees?id=4809",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "Search summary only. A press report says eBay UK removed final value fees for private sellers on most goods. That was not confirmed here. If it is your case, run: --venue custom --currency GBP --fee-rate 0"
+        },
+        {
+          "id": "per_order_fee",
+          "label": "Per-order fee",
+          "kind": "fixed",
+          "base": "order_total",
+          "bands": [
+            {"up_to": "10", "amount": "0.30"},
+            {"up_to": null, "amount": "0.40"}
+          ],
+          "rule": "0.30 GBP per order up to 10 GBP, 0.40 GBP above 10 GBP since 2026-02-12 (business sellers).",
+          "source": "https://www.ebay.co.uk/sellercentre/news/2026-january/rate-card-change",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "Search summary of the eBay UK seller centre announcement."
+        }
+      ],
+      "not_included": [
+        "International fee",
+        "Promoted listing fees",
+        "Shop subscription",
+        "Extra fee points for accounts rated below standard (6 points, per the search summary)"
+      ],
+      "notes": []
+    },
+    "tcgplayer": {
+      "name": "TCGplayer Marketplace",
+      "currency": "USD",
+      "aliases": ["tcg", "tcgplayer.com"],
+      "seller_profile": "Marketplace seller Level 1 to 4. Not TCGplayer Direct, not Pro.",
+      "good_for": "United States. Its market price is the US reference for English raw singles. The commission is capped per product, which helps on expensive cards. English catalogue only for One Piece: no Japanese One Piece category was found (tcgcsv mirror, 2026-12-21).",
+      "payment_processing": "Separate line: 2.5% + 0.30 USD.",
+      "listing_limit": "English One Piece cards only. No Japanese One Piece category was found in its catalogue (tcgcsv mirror, 2026-12-21).",
+      "fees": [
+        {
+          "id": "marketplace_commission",
+          "label": "Marketplace commission",
+          "kind": "percent",
+          "base": "item",
+          "rate": "0.1075",
+          "cap": "75",
+          "overridable": true,
+          "rule": "10.75% of the product price, capped at 75 USD per product (cap raised from 50 USD in 2026).",
+          "source": "https://help.tcgplayer.com/hc/en-us/articles/201357836-Fees",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "Search summary; the page returned 403 to a scripted read. A third party quotes 9.25% for Pro sellers. Cap notice: https://help.tcgplayer.com/hc/en-us/articles/37531606328727"
+        },
+        {
+          "id": "payment_processing",
+          "label": "Payment processing",
+          "kind": "percent",
+          "base": "order_total",
+          "rate": "0.025",
+          "plus_fixed": "0.30",
+          "rule": "2.5% of the order total (item + shipping + tax) plus 0.30 USD per order.",
+          "source": "https://help.tcgplayer.com/hc/en-us/articles/201357836-Fees",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "Search summary; not read on the official page."
+        }
+      ],
+      "not_included": [
+        "TCGplayer Direct program fees",
+        "Shipping supplies and tracking required above some order values"
+      ],
+      "notes": []
+    },
+    "cardmarket": {
+      "name": "Cardmarket",
+      "currency": "EUR",
+      "aliases": ["cm", "mkm", "cardmarket.com"],
+      "seller_profile": "Private seller.",
+      "good_for": "Europe, prices in EUR. Japanese cards are listed under separate Japanese expansions since 2023-09-18 (https://news.cardmarket.com/en/OnePiece/japanese-cards-and-expansions-on-cardmarket).",
+      "payment_processing": "No separate seller line was found. The buyer pays the trustee service fee.",
+      "fees": [
+        {
+          "id": "commission",
+          "label": "Commission",
+          "kind": "percent",
+          "base": "item",
+          "rate": "0.05",
+          "overridable": true,
+          "rule": "5% of the article value for private sellers.",
+          "source": "https://calcmatic.pages.dev/calculators/ecommerce/cardmarket-profit",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "The official fee table was not read. Third parties quote 3% for professional sellers and 1.5% for powersellers, and one guide quotes a cap of 100 EUR per article. The cap is not applied here. Official help: https://help.cardmarket.com/en/TrusteeService"
+        }
+      ],
+      "not_included": [
+        "Trustee service fee, paid by the buyer (third parties quote 0.5% to 1%)",
+        "Any withdrawal fee when you cash out your balance: unknown, ask the user",
+        "Tracked shipping, which is required above some order values"
+      ],
+      "notes": []
+    },
+    "whatnot": {
+      "name": "Whatnot",
+      "currency": "USD",
+      "aliases": ["whatnot.com"],
+      "seller_profile": "Seller on the trading card category. Your commission depends on your sales tier.",
+      "good_for": "Live-stream sales to an audience you already have. This tool computes the seller fee only. It has no break, razz or mystery features.",
+      "payment_processing": "Separate line: 2.9% + 0.30 USD.",
+      "fees": [
+        {
+          "id": "commission",
+          "label": "Commission",
+          "kind": "percent",
+          "base": "item",
+          "rate": null,
+          "rate_range": ["0.03", "0.08"],
+          "ask": "unknown, ask the user",
+          "overridable": true,
+          "rule": "Commission set by sales tier and category since 2026-09-21: from 8% down to 3% on the seller fee page.",
+          "source": "https://www.whatnot.com/seller/fees",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "Third-party sources quote 4% to 9.5%. The help article returned 403 to a scripted read (https://help.whatnot.com/hc/articles/4847069165965). Ask the seller for the rate shown in their account."
+        },
+        {
+          "id": "payment_processing",
+          "label": "Payment processing",
+          "kind": "percent",
+          "base": "order_total",
+          "rate": "0.029",
+          "plus_fixed": "0.30",
+          "rule": "2.9% of the total order value (item + shipping + tax) plus 0.30 USD.",
+          "source": "https://www.whatnot.com/seller/fees",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "From the research note; not re-read on the official page."
+        }
+      ],
+      "not_included": [
+        "Shipping label costs",
+        "Giveaways and show promotion costs"
+      ],
+      "notes": []
+    },
+    "mercari-jp": {
+      "name": "Mercari Japan",
+      "currency": "JPY",
+      "aliases": ["mercari", "mercari.jp", "mercarijp"],
+      "seller_profile": "Personal account in Japan.",
+      "good_for": "Japanese domestic market, prices in JPY. Buying or selling from abroad needs a proxy service or an account in Japan. Most listings have no returns (retailer guide).",
+      "payment_processing": "Included in the selling fee. Cashing out costs a withdrawal fee.",
+      "fees": [
+        {
+          "id": "selling_fee",
+          "label": "Selling fee",
+          "kind": "percent",
+          "base": "item",
+          "rate": "0.10",
+          "round": "down",
+          "overridable": true,
+          "rule": "10% of the sale price, fractions of a yen rounded down.",
+          "source": "https://appllio.com/mercari-commission-fee",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "Third-party guides (also tokyointernationalmeetup.com). The official Mercari help page was not read."
+        },
+        {
+          "id": "withdrawal_fee",
+          "label": "Bank withdrawal fee",
+          "kind": "fixed",
+          "applies": "per_payout",
+          "amount": "200",
+          "rule": "200 JPY each time you move your balance to a bank account. Charged per withdrawal, not per sale.",
+          "source": "https://appllio.com/mercari-commission-fee",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "Not counted unless you pass --include-payout."
+        }
+      ],
+      "not_included": [
+        "Shipping, usually paid by the seller in Japan",
+        "Proxy or forwarding costs if you are abroad"
+      ],
+      "notes": []
+    },
+    "snkrdunk": {
+      "name": "SNKRDUNK",
+      "currency": "JPY",
+      "aliases": ["snkrdunk.com", "sneakerdunk"],
+      "seller_profile": "Seller on the Japanese site. The international site cannot list cards.",
+      "good_for": "Japan's main secondary market, with authentication. A price reference for Japanese cards and PSA 10 slabs.",
+      "payment_processing": "Unknown, ask the user.",
+      "fees": [
+        {
+          "id": "seller_fee",
+          "label": "Seller fee",
+          "kind": "percent",
+          "base": "item",
+          "rate": null,
+          "ask": "unknown, ask the user",
+          "overridable": true,
+          "rule": "The seller fee for cards was not confirmed.",
+          "source": "https://docs.channel.io/snkrdunk-faqs/en/articles/f704c963-How-much-is-the-usage-fee-per-transaction",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "A SODA factbook gives 7% to 9.5% by seller rank for the whole marketplace, which conflicts with other figures. The help centre gives a 3.5% purchase fee paid by the buyer, which is not a seller cost."
+        }
+      ],
+      "not_included": [
+        "Withdrawal fee: unknown, ask the user",
+        "Shipping to the SNKRDUNK authentication centre"
+      ],
+      "notes": []
+    },
+    "local": {
+      "name": "Local cash sale",
+      "currency": null,
+      "aliases": ["cash", "in-person", "local-cash", "lgs"],
+      "seller_profile": "You hand over the card and take cash.",
+      "good_for": "No fee and no shipping. No buyer or seller protection, and only the buyers near you. The price you can get face to face may differ from the online price.",
+      "payment_processing": "None for cash.",
+      "fees": [],
+      "not_included": [
+        "Your travel and time",
+        "Payment app fees if the buyer does not pay cash"
+      ],
+      "notes": [
+        "No platform, so no platform fee: this venue has no fee line and needs no source."
+      ]
+    }
+  },
+  "proxies": {
+    "buyee": {
+      "name": "Buyee",
+      "currency": "JPY",
+      "fees": [
+        {
+          "id": "service_fee",
+          "label": "Buyee service fee",
+          "kind": "fixed",
+          "per": "order",
+          "amount": "500",
+          "rule": "500 JPY per order since 2026-04-01 (300 JPY before).",
+          "source": "https://japanlanded.pages.dev/articles/buyee-vs-zenmarket/",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "A retailer guide updated in August 2026 still says 300 JPY per order (https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026). The sources disagree: read Buyee's own fee page."
+        }
+      ]
+    },
+    "zenmarket": {
+      "name": "ZenMarket",
+      "currency": "JPY",
+      "fees": [
+        {
+          "id": "service_fee_marketplace",
+          "label": "ZenMarket service fee (Mercari, Yahoo Auctions)",
+          "kind": "fixed",
+          "per": "item",
+          "when": "marketplace",
+          "amount": "800",
+          "rule": "800 JPY per item bought on Mercari or Yahoo Auctions since 2026-04-01.",
+          "source": "https://japanlanded.pages.dev/articles/buyee-vs-zenmarket/",
+          "checked": "2026-12-21",
+          "status": "third-party, verify"
+        },
+        {
+          "id": "service_fee_shop",
+          "label": "ZenMarket service fee (shops)",
+          "kind": "fixed",
+          "per": "item",
+          "when": "shop",
+          "amount": "500",
+          "rule": "500 JPY per item bought from a shop.",
+          "source": "https://japanlanded.pages.dev/articles/buyee-vs-zenmarket/",
+          "checked": "2026-12-21",
+          "status": "third-party, verify"
+        },
+        {
+          "id": "deposit_fee",
+          "label": "ZenMarket deposit fee",
+          "kind": "percent",
+          "base": "goods",
+          "rate": "0.01",
+          "rule": "About 1% when you add funds.",
+          "source": "https://japanlanded.pages.dev/articles/buyee-vs-zenmarket/",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "The guide says about 1%. The exact rate depends on the payment method."
+        }
+      ]
+    },
+    "neokyo": {
+      "name": "Neokyo",
+      "currency": "JPY",
+      "fees": [
+        {
+          "id": "service_fee",
+          "label": "Neokyo service fee",
+          "kind": "fixed",
+          "per": "item",
+          "amount": "350",
+          "rule": "350 JPY per item.",
+          "source": "https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026",
+          "checked": "2026-12-21",
+          "status": "third-party, verify"
+        },
+        {
+          "id": "packing_fee",
+          "label": "Neokyo packing fee",
+          "kind": "fixed",
+          "per": "parcel",
+          "amount": "500",
+          "rule": "500 JPY packing fee per parcel.",
+          "source": "https://japanlanded.pages.dev/articles/buyee-vs-zenmarket/",
+          "checked": "2026-12-21",
+          "status": "third-party, verify"
+        }
+      ]
+    }
+  },
+  "import": {
+    "defaults": {
+      "duty_base": "goods_plus_shipping",
+      "vat_base": "goods_plus_shipping_plus_duty",
+      "note": "Defaults of the tool, used when a destination has no sourced rule. Duty on goods + shipping is the cautious choice: some countries charge duty on the goods only (use --duty-base goods). Proxy fees and the carrier's handling fee are kept out of the duty and VAT bases."
+    },
+    "eu": {
+      "name": "European Union",
+      "currency": "EUR",
+      "members": {
+        "AT": {"name": "Austria", "vat": "0.20"},
+        "BE": {"name": "Belgium", "vat": "0.21"},
+        "BG": {"name": "Bulgaria", "vat": "0.20"},
+        "CY": {"name": "Cyprus", "vat": "0.19"},
+        "CZ": {"name": "Czechia", "vat": "0.21"},
+        "DE": {"name": "Germany", "vat": "0.19"},
+        "DK": {"name": "Denmark", "vat": "0.25"},
+        "EE": {"name": "Estonia", "vat": "0.24"},
+        "GR": {"name": "Greece", "vat": "0.24"},
+        "ES": {"name": "Spain", "vat": "0.21"},
+        "FI": {"name": "Finland", "vat": "0.255"},
+        "FR": {"name": "France", "vat": "0.20"},
+        "HR": {"name": "Croatia", "vat": "0.25"},
+        "HU": {"name": "Hungary", "vat": "0.27"},
+        "IE": {"name": "Ireland", "vat": "0.23"},
+        "IT": {"name": "Italy", "vat": "0.22"},
+        "LT": {"name": "Lithuania", "vat": "0.21"},
+        "LU": {"name": "Luxembourg", "vat": "0.17"},
+        "LV": {"name": "Latvia", "vat": "0.21"},
+        "MT": {"name": "Malta", "vat": "0.18"},
+        "NL": {"name": "Netherlands", "vat": "0.21"},
+        "PL": {"name": "Poland", "vat": "0.23"},
+        "PT": {"name": "Portugal", "vat": "0.23"},
+        "RO": {"name": "Romania", "vat": "0.21"},
+        "SK": {"name": "Slovakia", "vat": "0.23"},
+        "SI": {"name": "Slovenia", "vat": "0.22"},
+        "SE": {"name": "Sweden", "vat": "0.25"}
+      },
+      "vat": {
+        "rate": null,
+        "per_member": true,
+        "rule": "Import VAT at the standard rate of the destination country, whatever the value of the goods. Regional rates (Azores, Canary Islands and others) are not in the table.",
+        "source": "https://europa.eu/youreurope/business/taxation/vat/vat-rules-rates/index_en.htm",
+        "checked": "2026-12-21",
+        "status": "primary",
+        "note": "The page states 'Last checked: 13/07/2026'. No-threshold rule: https://taxation-customs.ec.europa.eu/buying-goods-online-coming-non-european-union-country_en"
+      },
+      "vat_base": {
+        "value": "goods_plus_shipping_plus_duty",
+        "rule": "The VAT taxable amount is the customs value plus duties and other charges such as shipping and insurance.",
+        "source": "https://taxation-customs.ec.europa.eu/buying-goods-online-coming-non-european-union-country_en",
+        "checked": "2026-12-21",
+        "status": "primary"
+      },
+      "duty": {
+        "rate": null,
+        "ask": "unknown, ask the user",
+        "rule": "Above 150 EUR of goods the normal customs duty applies. The rate depends on the commodity code given to the goods and on their origin. No sourced rate for trading cards.",
+        "source": "https://taxation-customs.ec.europa.eu/buying-goods-online-coming-non-european-union-country_en",
+        "checked": "2026-12-21",
+        "status": "primary",
+        "hints": [
+          {"origin": "*", "text": "A retailer guide quotes 0% to 4.2% duty for the EU, without naming a commodity code (https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026)."}
+        ]
+      },
+      "low_value": {
+        "amount": "150",
+        "currency": "EUR",
+        "duty": {"kind": "flat_per_item_type", "amount": "3", "currency": "EUR"},
+        "rule": "Consignments worth 150 EUR or less: flat customs duty of 3 EUR per item type (per tariff classification, not per piece and not per parcel), from 2026-07-01 until 2028-07-01. It replaced the old duty exemption.",
+        "source": "https://taxation-customs.ec.europa.eu/news/guidance-and-legal-text-temporary-flat-fee-low-value-imports-which-will-apply-until-1-july-2028-2026-06-08_en",
+        "checked": "2026-12-21",
+        "status": "primary",
+        "note": "The page covers distance sales to consumers and says the seller or declarant usually pays it; it may be passed on to you in the price. It does not mention sales between private persons."
+      },
+      "notes": [
+        "If the seller or marketplace already charged the VAT at checkout and it is in the price you entered, pass --vat-rate 0 so that it is not counted twice.",
+        "A Union handling fee for parcels was announced for autumn 2026. The Commission page gave no amount. Not included: use --handling.",
+        "The carrier or post office usually adds its own customs clearance fee. Not included: use --handling.",
+        "A sale between two EU countries is inside the same customs territory: no customs duty and no import VAT."
+      ]
+    },
+    "destinations": {
+      "GB": {
+        "name": "United Kingdom (Great Britain)",
+        "currency": "GBP",
+        "aliases": ["UK"],
+        "vat": {
+          "rate": "0.20",
+          "rule": "VAT at the standard rate of 20% on all goods sent from abroad (gifts worth 39 GBP or less excepted).",
+          "source": "https://www.gov.uk/vat-rates",
+          "checked": "2026-12-21",
+          "status": "primary",
+          "note": "Rule on imports: https://www.gov.uk/goods-sent-from-abroad/tax-and-duty"
+        },
+        "duty": {
+          "rate": null,
+          "ask": "unknown, ask the user",
+          "rule": "Above 135 GBP the customs duty rate depends on the type of goods and where they come from (UK Trade Tariff). No sourced rate for trading cards.",
+          "source": "https://www.gov.uk/goods-sent-from-abroad/tax-and-duty",
+          "checked": "2026-12-21",
+          "status": "primary",
+          "hints": []
+        },
+        "duty_base": {
+          "value": "goods_plus_shipping",
+          "rule": "Customs duty is paid on the price of the goods plus postage, packaging and insurance.",
+          "source": "https://www.gov.uk/goods-sent-from-abroad/tax-and-duty",
+          "checked": "2026-12-21",
+          "status": "primary"
+        },
+        "low_value": {
+          "amount": "135",
+          "currency": "GBP",
+          "duty": {"kind": "none"},
+          "rule": "No customs duty on non-excise goods worth 135 GBP or less.",
+          "source": "https://www.gov.uk/goods-sent-from-abroad/tax-and-duty",
+          "checked": "2026-12-21",
+          "status": "primary"
+        },
+        "notes": [
+          "At 135 GBP or less the seller or marketplace charges the VAT at checkout. Above 135 GBP you pay it to the delivery company.",
+          "If the price you entered already includes VAT charged at checkout, pass --vat-rate 0 so that it is not counted twice.",
+          "Northern Ireland has other rules for goods that may move on to the EU.",
+          "The delivery company may add a handling fee. Not included: use --handling."
+        ]
+      },
+      "US": {
+        "name": "United States",
+        "currency": "USD",
+        "aliases": ["USA"],
+        "vat": {
+          "rate": "0",
+          "rule": "No federal VAT or GST is charged at import. State sales or use tax is not modelled.",
+          "source": "https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "The guide's landed example to the US has duty and a CBP fee, and no VAT."
+        },
+        "duty": {
+          "rate": null,
+          "ask": "unknown, ask the user",
+          "rule": "Every shipment pays duty: the 800 USD de minimis exemption is suspended for all countries. The rate depends on the HTSUS classification and the country of origin. No single sourced rate for trading cards.",
+          "source": "https://www.cbp.gov/trade/basic-import-export/e-commerce/faqs",
+          "checked": "2026-12-21",
+          "status": "primary",
+          "note": "CBP page last modified 2026-11-06.",
+          "hints": [
+            {"origin": "JP", "rate": "0.125", "text": "12.5% for cards from Japan, quoted by a retailer guide ('from 2026-07-24')", "source": "https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026"},
+            {"origin": "JP", "rate": "0.15", "text": "15% for cards from Japan, quoted by another guide", "source": "https://japanlanded.pages.dev/articles/buyee-vs-zenmarket/"}
+          ]
+        },
+        "notes": [
+          "Carriers and CBP may add processing or brokerage fees. Not included: use --handling.",
+          "The duty base (goods only, or goods + shipping) was not confirmed on the CBP page. The tool uses goods + shipping unless you pass --duty-base goods."
+        ]
+      },
+      "AU": {
+        "name": "Australia",
+        "currency": "AUD",
+        "aliases": [],
+        "vat": {
+          "rate": "0.10",
+          "rule": "GST 10%.",
+          "source": "https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "note": "The Australian Border Force page returned 403 to a scripted read."
+        },
+        "duty": {
+          "rate": null,
+          "ask": "unknown, ask the user",
+          "rule": "No sourced duty rate for trading cards above the threshold.",
+          "source": "https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "hints": []
+        },
+        "low_value": {
+          "amount": "1000",
+          "currency": "AUD",
+          "duty": {"kind": "none"},
+          "rule": "The guide quotes a 1,000 AUD threshold. Read here as: no customs duty at or below 1,000 AUD, GST still due.",
+          "source": "https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026",
+          "checked": "2026-12-21",
+          "status": "third-party, verify"
+        },
+        "notes": []
+      },
+      "CA": {
+        "name": "Canada",
+        "currency": "CAD",
+        "aliases": [],
+        "vat": {
+          "rate": "0.05",
+          "rule": "GST 5%. Provincial tax comes on top and is not in this rate: pass the combined rate with --vat-rate.",
+          "source": "https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026",
+          "checked": "2026-12-21",
+          "status": "third-party, verify"
+        },
+        "duty": {
+          "rate": null,
+          "ask": "unknown, ask the user",
+          "rule": "No sourced duty rate for trading cards above the threshold.",
+          "source": "https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026",
+          "checked": "2026-12-21",
+          "status": "third-party, verify",
+          "hints": []
+        },
+        "low_value": {
+          "amount": "20",
+          "currency": "CAD",
+          "duty": {"kind": "none"},
+          "vat_waived": true,
+          "rule": "The guide quotes a 20 CAD threshold. Read here as: no duty and no tax at or below 20 CAD.",
+          "source": "https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026",
+          "checked": "2026-12-21",
+          "status": "third-party, verify"
+        },
+        "notes": []
+      }
+    }
+  },
+  "fx": {
+    "name": "ECB euro foreign exchange reference rates",
+    "rule": "One file per working day, published around 16:00 CET. Reference rates only: a bank, card or payment app converts at a worse rate.",
+    "source": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
+    "checked": "2026-12-21",
+    "status": "primary"
+  }
+}

@@ -1,0 +1,2276 @@
+{
+ "about": "Cardmarket idExpansion -> set, language and kind for the ONE PIECE CARD GAME (Cardmarket game id 18). The public Cardmarket files carry no expansion name and no language field, so this map is curated. Unofficial, built for the bounty skill of Bountypedia.",
+ "checked": "2026-12-21",
+ "derived_from": "Cardmarket price guide file created 2026-12-21T02:47:01+0100; catalogue file created 2026-12-20T09:48:14+0100",
+ "sources": [
+  {
+   "url": "https://downloads.s3.cardmarket.com/productCatalog/productList/products_nonsingles_18.json",
+   "use": "sealed product names: the only place where a language label appears",
+   "checked": "2026-12-21"
+  },
+  {
+   "url": "https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_18.json",
+   "use": "card numbers and dateAdded per expansion",
+   "checked": "2026-12-21"
+  },
+  {
+   "url": "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_18.json",
+   "use": "price level of twin expansions (context only)",
+   "checked": "2026-12-21"
+  },
+  {
+   "url": "https://tcgcsv.com/tcgplayer/68/groups",
+   "use": "English release date of each set (publishedOn)",
+   "checked": "2026-12-21"
+  },
+  {
+   "url": "https://news.cardmarket.com/en/OnePiece/japanese-cards-and-expansions-on-cardmarket",
+   "use": "Cardmarket announcement of 2023-09-18: each expansion has a standard and a Japanese version. Read for the research of this pack, not fetched by the tool",
+   "checked": "2026-12-21"
+  }
+ ],
+ "legend": {
+  "lang": {
+   "EN": "Cardmarket's standard expansion: English-language cards.",
+   "JP": "Cardmarket's Japanese expansion. Its sealed products are labelled (Japanese), (Non-English) or (Asia Region Legal). Prices there are for the Japanese-version card; sellers can also file other Asian-language copies there.",
+   "unknown": "Language not established: promo expansions that mix products, or expansions with no sealed product to read. Never used in a comparison."
+  },
+  "kind": "booster (OP, EB, PRB sets), starter (ST decks), release-event (pre-release, release event and anniversary tournament packs), deck-set, promo, pre-errata, revision-pack, demo-deck",
+  "set": "set code of the cards (OP05, ST21, PRB01...). P = promo numbers. MIXED = several sets.",
+  "also": "other set codes with 30 cards or more in the same expansion (EB04 cards sit inside the English OP14 and OP15 expansions).",
+  "twin": "the expansion that holds the same set in the other language.",
+  "confidence": "high = a language label on the sealed products of this expansion or of its twin. medium = unlabelled sealed products, no twin, dates agree with the English release. low = unlabelled and nothing else to check. none = unknown.",
+  "singles": "number of single-card products in the expansion on the day of the check.",
+  "first_added": "earliest dateAdded of a product in the expansion."
+ },
+ "method": [
+  "1. Group the singles and the sealed products of both catalogue files by idExpansion.",
+  "2. Language: read the sealed product names. '(Non-English)', '(Japanese)' or '(Asia Region Legal)' on most sealed products of an expansion = JP. No such label on any sealed product = EN. Both kinds of name in one promo expansion, or no sealed product at all = unknown.",
+  "3. Set: the card-number prefix held by most singles (OP05-119 -> OP05). Starter decks: the ST prefix. PRB-01 and PRB-02 hold reprints of many sets, so they are named from their sealed products ('The Best', 'The Best Vol.2').",
+  "4. Kind: from the sealed product names (Booster Box, Starter Deck, Pre-Release Pack...).",
+  "5. Twin: same set and kind, other language.",
+  "6. Checks written into 'evidence': the dateAdded of the first product against the TCGplayer (English) release date, and the median price ratio between twins.",
+  "7. Every row was read by hand on 2026-12-21. Nothing was set from memory.",
+  "Regenerate a proposal with: python scripts/prices.py expansions --derive. Compare the shipped map with today's files with: python scripts/prices.py expansions --check."
+ ],
+ "findings": [
+  "All 24 booster pairs: the English expansion is dearer than its Japanese twin (median trend ratio 1.21 to 3.99, one outlier at 32.00 for OP02).",
+  "Three starter decks (ST13, ST21, ST29) go the other way: the Japanese twin is dearer. Price level alone is not a language test.",
+  "English booster expansions get their first singles within 11 days of the TCGplayer release date of the set, except OP01 and OP02 (26 and 28 days).",
+  "'(Non-English)' and '(Asia Region Legal)' name the same family: expansions 5551, 5804, 6233 and 6277 carry both labels on their sealed products."
+ ],
+ "counts": {
+  "expansions": 157,
+  "EN": 84,
+  "JP": 58,
+  "unknown": 15
+ },
+ "expansions": {
+  "5229": {
+   "set": "OP01",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5484,
+   "singles": 159,
+   "first_added": "2022-12-28",
+   "evidence": [
+    "sealed product 'Romance Dawn Booster' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 5484 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 3.99 over 27 printings worth 5 EUR or more",
+    "first product added 2022-12-28; TCGplayer (English) group OP01 is dated 2022-12-02 (26 days apart)"
+   ]
+  },
+  "5230": {
+   "set": "P",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 213,
+   "first_added": "2022-12-28",
+   "evidence": [
+    "no sealed product in this expansion, so no language label to read"
+   ]
+  },
+  "5237": {
+   "set": "ST01",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6029,
+   "singles": 41,
+   "first_added": "2023-01-06",
+   "evidence": [
+    "sealed product 'Super PreRelease Starter Deck: Straw Hat Crew' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6029 holds the same set with Non-English labelled products",
+    "first product added 2023-01-06; TCGplayer (English) group ST-01 is dated 2022-12-02 (35 days apart)"
+   ]
+  },
+  "5238": {
+   "set": "ST02",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6030,
+   "singles": 35,
+   "first_added": "2023-01-06",
+   "evidence": [
+    "sealed product 'Super PreRelease Starter Deck: Worst Generation' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6030 holds the same set with Non-English labelled products",
+    "first product added 2023-01-06; TCGplayer (English) group ST-02 is dated 2022-12-02 (35 days apart)"
+   ]
+  },
+  "5239": {
+   "set": "ST03",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6031,
+   "singles": 35,
+   "first_added": "2023-01-09",
+   "evidence": [
+    "sealed product 'Starter Deck: The Seven Warlords of the Sea' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6031 holds the same set with Non-English labelled products",
+    "first product added 2023-01-09; TCGplayer (English) group ST-03 is dated 2022-12-02 (38 days apart)"
+   ]
+  },
+  "5240": {
+   "set": "ST04",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6032,
+   "singles": 34,
+   "first_added": "2023-01-09",
+   "evidence": [
+    "sealed product 'Starter Deck: Animal Kingdom Pirates' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6032 holds the same set with Non-English labelled products",
+    "first product added 2023-01-09; TCGplayer (English) group ST-04 is dated 2022-12-02 (38 days apart)"
+   ]
+  },
+  "5244": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 117,
+   "first_added": "2023-01-13",
+   "evidence": [
+    "mixed: 53 of 268 sealed products carry a Non-English label, the others do not"
+   ]
+  },
+  "5255": {
+   "set": "ST05",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 17,
+   "first_added": "2023-01-30",
+   "evidence": [
+    "sealed product 'Starter Deck: ONE PIECE FILM edition' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2023-01-30; TCGplayer (English) group ST-05 is dated 2023-02-03 (4 days apart)"
+   ]
+  },
+  "5262": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 487,
+   "first_added": "2023-02-09",
+   "evidence": [
+    "mixed: 1 of 10 sealed products carry a Non-English label, the others do not"
+   ]
+  },
+  "5263": {
+   "set": "OP02",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5483,
+   "singles": 156,
+   "first_added": "2023-02-10",
+   "evidence": [
+    "sealed product 'Paramount War Booster' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 5483 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 32.00 over 24 printings worth 5 EUR or more",
+    "first product added 2023-02-10; TCGplayer (English) group OP02 is dated 2023-03-10 (28 days apart)"
+   ]
+  },
+  "5265": {
+   "set": "ST06",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 17,
+   "first_added": "2023-03-06",
+   "evidence": [
+    "sealed product 'Starter Deck: Absolute Justice' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2023-03-06; TCGplayer (English) group ST-06 is dated 2023-03-10 (4 days apart)"
+   ]
+  },
+  "5267": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 93,
+   "first_added": "2023-02-22",
+   "evidence": [
+    "mixed: 6 of 27 sealed products carry a Non-English label, the others do not"
+   ]
+  },
+  "5300": {
+   "set": "OP02",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 76,
+   "first_added": "2023-03-03",
+   "evidence": [
+    "sealed product 'Paramount War: Pre-Release Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2023-03-03; TCGplayer (English) group OP02 PRE is dated 2023-03-03 (0 days apart)"
+   ]
+  },
+  "5302": {
+   "set": "MIXED",
+   "lang": "EN",
+   "kind": "revision-pack",
+   "confidence": "low",
+   "twin": null,
+   "singles": 45,
+   "first_added": "2023-03-06",
+   "evidence": [
+    "sealed product 'Revision Pack' (TCGplayer group OP-RP)",
+    "sealed product 'Revision Pack' carries no Non-English label (1 sealed products, none labelled)"
+   ]
+  },
+  "5303": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 432,
+   "first_added": "2023-02-14",
+   "evidence": [
+    "sealed product 'Kingdoms of Intrigue Dash Pack' carries no Non-English label, but a promo expansion mixes many products: language not established"
+   ]
+  },
+  "5312": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 87,
+   "first_added": "2023-03-17",
+   "evidence": [
+    "sealed product 'Judge Pack Vol.1' carries no Non-English label, but a promo expansion mixes many products: language not established"
+   ]
+  },
+  "5364": {
+   "set": "OP03",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5482,
+   "singles": 156,
+   "first_added": "2023-06-20",
+   "evidence": [
+    "sealed product 'Pillars of Strength Booster Box' carries no Non-English label (4 sealed products, none labelled)",
+    "twin expansion 5482 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 2.75 over 24 printings worth 5 EUR or more",
+    "first product added 2023-06-20; TCGplayer (English) group OP03 is dated 2023-06-30 (10 days apart)"
+   ]
+  },
+  "5365": {
+   "set": "OP04",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5485,
+   "singles": 150,
+   "first_added": "2023-09-12",
+   "evidence": [
+    "sealed product 'Kingdoms of Intrigue Booster Box' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 5485 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.51 over 21 printings worth 5 EUR or more",
+    "first product added 2023-09-12; TCGplayer (English) group OP04 is dated 2023-09-22 (10 days apart)"
+   ]
+  },
+  "5366": {
+   "set": "ST08",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 15,
+   "first_added": "2023-08-13",
+   "evidence": [
+    "sealed product 'Starter Deck: Monkey.D.Luffy' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2023-08-13; TCGplayer (English) group ST-08 is dated 2023-08-11 (2 days apart)"
+   ]
+  },
+  "5367": {
+   "set": "ST09",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6215,
+   "singles": 15,
+   "first_added": "2023-08-13",
+   "evidence": [
+    "sealed product 'Starter Deck: Yamato' carries no Non-English label (1 sealed products, none labelled)",
+    "twin expansion 6215 holds the same set with Non-English labelled products",
+    "first product added 2023-08-13; TCGplayer (English) group ST-09 is dated 2023-08-11 (2 days apart)"
+   ]
+  },
+  "5377": {
+   "set": "ST07",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 17,
+   "first_added": "2023-07-03",
+   "evidence": [
+    "sealed product 'Starter Deck: Big Mom Pirates' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2023-07-03; TCGplayer (English) group ST-07 is dated 2023-06-30 (3 days apart)"
+   ]
+  },
+  "5380": {
+   "set": "ST10",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5558,
+   "singles": 20,
+   "first_added": "2023-11-10",
+   "evidence": [
+    "sealed product 'Ultimate Deck: The Three Captains' carries no Non-English label (1 sealed products, none labelled)",
+    "twin expansion 5558 holds the same set with Non-English labelled products",
+    "first product added 2023-11-10; TCGplayer (English) group ST-10 is dated 2023-11-10 (0 days apart)"
+   ]
+  },
+  "5413": {
+   "set": "OP03",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 77,
+   "first_added": "2023-06-26",
+   "evidence": [
+    "sealed product 'Pillars of Strength: Pre-Release Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2023-06-26; TCGplayer (English) group OP03 PRE is dated 2023-06-30 (4 days apart)"
+   ]
+  },
+  "5426": {
+   "set": "OP05",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5481,
+   "singles": 155,
+   "first_added": "2023-11-30",
+   "evidence": [
+    "sealed product 'Awakening of the New Era Booster Box' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 5481 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.77 over 24 printings worth 5 EUR or more",
+    "first product added 2023-11-30; TCGplayer (English) group OP05 is dated 2023-12-08 (8 days apart)"
+   ]
+  },
+  "5427": {
+   "set": "ST11",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5591,
+   "singles": 5,
+   "first_added": "2024-02-02",
+   "evidence": [
+    "sealed product 'Starter Deck: Uta' carries no Non-English label (1 sealed products, none labelled)",
+    "twin expansion 5591 holds the same set with Non-English labelled products",
+    "first product added 2024-02-02; TCGplayer (English) group ST-11 is dated 2024-02-02 (0 days apart)"
+   ]
+  },
+  "5481": {
+   "set": "OP05",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5426,
+   "singles": 155,
+   "first_added": "2023-09-18",
+   "evidence": [
+    "sealed product 'Awakening of the New Era Booster Box (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5426 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.77 over 24 printings worth 5 EUR or more",
+    "first product added 2023-09-18"
+   ]
+  },
+  "5482": {
+   "set": "OP03",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5364,
+   "singles": 155,
+   "first_added": "2023-11-03",
+   "evidence": [
+    "sealed product 'Pillars of Strength Booster Box (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5364 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 2.75 over 24 printings worth 5 EUR or more",
+    "first product added 2023-11-03"
+   ]
+  },
+  "5483": {
+   "set": "OP02",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5263,
+   "singles": 155,
+   "first_added": "2024-05-06",
+   "evidence": [
+    "sealed product 'Paramount War Booster (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5263 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 32.00 over 24 printings worth 5 EUR or more",
+    "first product added 2024-05-06"
+   ]
+  },
+  "5484": {
+   "set": "OP01",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5229,
+   "singles": 155,
+   "first_added": "2024-05-03",
+   "evidence": [
+    "sealed product 'Romance Dawn Booster (Non-English)' sits in this expansion (4 of 4 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5229 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 3.99 over 27 printings worth 5 EUR or more",
+    "first product added 2024-05-03"
+   ]
+  },
+  "5485": {
+   "set": "OP04",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5365,
+   "singles": 150,
+   "first_added": "2023-09-16",
+   "evidence": [
+    "sealed product 'Kingdoms of Intrigue Booster Box (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5365 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.51 over 21 printings worth 5 EUR or more",
+    "first product added 2023-09-16"
+   ]
+  },
+  "5486": {
+   "set": "OP04",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2023-09-15",
+   "evidence": [
+    "sealed product 'Kingdoms of Intrigue: Pre-Release Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2023-09-15; TCGplayer (English) group OP04 PRE is dated 2023-09-15 (0 days apart)"
+   ]
+  },
+  "5510": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 499,
+   "first_added": "2023-02-15",
+   "evidence": [
+    "mixed: 1 of 6 sealed products carry a Non-English label, the others do not"
+   ]
+  },
+  "5511": {
+   "set": "P",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 187,
+   "first_added": "2023-02-15",
+   "evidence": [
+    "sealed product 'July Exchange Meeting 2025 Theme Pack' carries no Non-English label, but a promo expansion mixes many products: language not established"
+   ]
+  },
+  "5524": {
+   "set": "OP06",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5551,
+   "singles": 152,
+   "first_added": "2024-03-07",
+   "evidence": [
+    "sealed product 'Wings of the Captain Booster' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 5551 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.59 over 22 printings worth 5 EUR or more",
+    "first product added 2024-03-07; TCGplayer (English) group OP06 is dated 2024-03-15 (8 days apart)"
+   ]
+  },
+  "5551": {
+   "set": "OP06",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5524,
+   "singles": 151,
+   "first_added": "2023-11-25",
+   "evidence": [
+    "sealed product 'Wings of the Captain Booster Box (Asia Region Legal)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5524 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.59 over 22 printings worth 5 EUR or more",
+    "first product added 2023-11-25"
+   ]
+  },
+  "5558": {
+   "set": "ST10",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5380,
+   "singles": 20,
+   "first_added": "2023-11-28",
+   "evidence": [
+    "sealed product 'Ultimate Deck: The Three Captains (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5380 holds the same set with unlabelled (English) products",
+    "first product added 2023-11-28"
+   ]
+  },
+  "5565": {
+   "set": "OP05",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2023-12-27",
+   "evidence": [
+    "sealed product '1st Anniversary Tournament Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2023-12-27; TCGplayer (English) group OP05 ANN is dated 2023-12-08 (19 days apart)"
+   ]
+  },
+  "5580": {
+   "set": "EB01",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5585,
+   "singles": 80,
+   "first_added": "2024-01-29",
+   "evidence": [
+    "sealed product 'Memorial Collection Booster Box (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5585 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 2.40 over 20 printings worth 5 EUR or more",
+    "first product added 2024-01-29"
+   ]
+  },
+  "5585": {
+   "set": "EB01",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5580,
+   "singles": 80,
+   "first_added": "2024-05-02",
+   "evidence": [
+    "sealed product 'Memorial Collection Booster Box' carries no Non-English label (3 sealed products, none labelled)",
+    "twin expansion 5580 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 2.40 over 20 printings worth 5 EUR or more",
+    "first product added 2024-05-02; TCGplayer (English) group EB01 is dated 2024-05-03 (1 days apart)"
+   ]
+  },
+  "5586": {
+   "set": "OP07",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5587,
+   "singles": 152,
+   "first_added": "2024-06-21",
+   "evidence": [
+    "sealed product '500 Years into the Future Booster Box Case (12x Booster Box)' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 5587 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.44 over 23 printings worth 5 EUR or more",
+    "first product added 2024-06-21; TCGplayer (English) group OP07 is dated 2024-06-28 (7 days apart)"
+   ]
+  },
+  "5587": {
+   "set": "OP07",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5586,
+   "singles": 152,
+   "first_added": "2024-02-27",
+   "evidence": [
+    "sealed product '500 Years into the Future (12x Booster Box) (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5586 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.44 over 23 printings worth 5 EUR or more",
+    "first product added 2024-02-27"
+   ]
+  },
+  "5591": {
+   "set": "ST11",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5427,
+   "singles": 5,
+   "first_added": "2024-01-12",
+   "evidence": [
+    "sealed product 'Starter Deck: Uta (Japanese)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5427 holds the same set with unlabelled (English) products",
+    "first product added 2024-01-12"
+   ]
+  },
+  "5592": {
+   "set": "ST12",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5593,
+   "singles": 17,
+   "first_added": "2024-01-12",
+   "evidence": [
+    "sealed product 'Starter Deck: Zoro & Sanji (Japanese)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5593 holds the same set with unlabelled (English) products",
+    "first product added 2024-01-12"
+   ]
+  },
+  "5593": {
+   "set": "ST12",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5592,
+   "singles": 17,
+   "first_added": "2024-03-15",
+   "evidence": [
+    "sealed product 'Starter Deck: Zoro & Sanji' carries no Non-English label (1 sealed products, none labelled)",
+    "twin expansion 5592 holds the same set with Non-English labelled products",
+    "first product added 2024-03-15; TCGplayer (English) group ST-12 is dated 2024-03-15 (0 days apart)"
+   ]
+  },
+  "5594": {
+   "set": "ST13",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5595,
+   "singles": 35,
+   "first_added": "2024-01-12",
+   "evidence": [
+    "sealed product 'Ultimate Deck: The Three Brothers (Japanese)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5595 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 0.48 over 8 printings worth 5 EUR or more",
+    "first product added 2024-01-12"
+   ]
+  },
+  "5595": {
+   "set": "ST13",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5594,
+   "singles": 35,
+   "first_added": "2024-04-19",
+   "evidence": [
+    "sealed product 'Ultra Deck: The Three Brothers' carries no Non-English label (3 sealed products, none labelled)",
+    "twin expansion 5594 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 0.48 over 8 printings worth 5 EUR or more",
+    "first product added 2024-04-19; TCGplayer (English) group ST-13 is dated 2024-04-19 (0 days apart)"
+   ]
+  },
+  "5598": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 107,
+   "first_added": "2023-02-15",
+   "evidence": [
+    "no sealed product in this expansion, so no language label to read"
+   ]
+  },
+  "5610": {
+   "set": "OP08",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5744,
+   "singles": 152,
+   "first_added": "2024-09-12",
+   "evidence": [
+    "sealed product 'Two Legends Booster Box' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 5744 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.54 over 22 printings worth 5 EUR or more",
+    "first product added 2024-09-12; TCGplayer (English) group OP08 is dated 2024-09-13 (1 days apart)"
+   ]
+  },
+  "5611": {
+   "set": "ST14",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5850,
+   "singles": 17,
+   "first_added": "2024-08-19",
+   "evidence": [
+    "sealed product 'Starter Deck: 3D2Y' carries no Non-English label (1 sealed products, none labelled)",
+    "twin expansion 5850 holds the same set with Non-English labelled products",
+    "first product added 2024-08-19; TCGplayer (English) group ST-14 is dated 2024-08-16 (3 days apart)"
+   ]
+  },
+  "5622": {
+   "set": "OP06",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2024-03-18",
+   "evidence": [
+    "sealed product 'Wings of the Captain: Pre-Release Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2024-03-18; TCGplayer (English) group OP06 PRE is dated 2024-03-08 (10 days apart)"
+   ]
+  },
+  "5624": {
+   "set": "OP01",
+   "lang": "EN",
+   "kind": "pre-errata",
+   "confidence": "low",
+   "twin": null,
+   "singles": 79,
+   "first_added": "2024-02-07",
+   "evidence": [
+    "sealed product 'Romance Dawn Booster Box (Pre-Errata)' carries no Non-English label (3 sealed products, none labelled)",
+    "first product added 2024-02-07; TCGplayer (English) group OP01 is dated 2022-12-02 (432 days apart)"
+   ]
+  },
+  "5744": {
+   "set": "OP08",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5610,
+   "singles": 152,
+   "first_added": "2024-05-24",
+   "evidence": [
+    "sealed product 'Two Legends Booster Box (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5610 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.54 over 22 printings worth 5 EUR or more",
+    "first product added 2024-05-24"
+   ]
+  },
+  "5747": {
+   "set": "ST15",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5968,
+   "singles": 9,
+   "first_added": "2024-10-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Edward.Newgate' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 5968 holds the same set with Non-English labelled products",
+    "first product added 2024-10-24; TCGplayer (English) group ST-15 is dated 2024-10-25 (1 days apart)"
+   ]
+  },
+  "5748": {
+   "set": "ST16",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5969,
+   "singles": 15,
+   "first_added": "2024-10-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Green Uta' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 5969 holds the same set with Non-English labelled products",
+    "first product added 2024-10-24; TCGplayer (English) group ST-16 is dated 2024-10-25 (1 days apart)"
+   ]
+  },
+  "5749": {
+   "set": "ST17",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5970,
+   "singles": 9,
+   "first_added": "2024-10-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Donquixote Doflamingo' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 5970 holds the same set with Non-English labelled products",
+    "first product added 2024-10-24; TCGplayer (English) group ST-17 is dated 2024-10-25 (1 days apart)"
+   ]
+  },
+  "5750": {
+   "set": "ST18",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5971,
+   "singles": 9,
+   "first_added": "2024-10-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Purple Monkey.D.Luffy' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 5971 holds the same set with Non-English labelled products",
+    "first product added 2024-10-24; TCGplayer (English) group ST-18 is dated 2024-10-25 (1 days apart)"
+   ]
+  },
+  "5751": {
+   "set": "ST19",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5972,
+   "singles": 8,
+   "first_added": "2024-10-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Smoker' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 5972 holds the same set with Non-English labelled products",
+    "first product added 2024-10-24; TCGplayer (English) group ST-19 is dated 2024-10-25 (1 days apart)"
+   ]
+  },
+  "5752": {
+   "set": "ST20",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5973,
+   "singles": 9,
+   "first_added": "2024-10-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Charlotte Katakuri' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 5973 holds the same set with Non-English labelled products",
+    "first product added 2024-10-24; TCGplayer (English) group ST-20 is dated 2024-10-25 (1 days apart)"
+   ]
+  },
+  "5755": {
+   "set": "OP09",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5887,
+   "singles": 161,
+   "first_added": "2024-12-05",
+   "evidence": [
+    "sealed product 'Emperors in the New World Booster' carries no Non-English label (6 sealed products, none labelled)",
+    "twin expansion 5887 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 2.40 over 33 printings worth 5 EUR or more",
+    "first product added 2024-12-05; TCGplayer (English) group OP09 is dated 2024-12-13 (8 days apart)"
+   ]
+  },
+  "5803": {
+   "set": "OP07",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2024-07-03",
+   "evidence": [
+    "sealed product '500 Years into the Future: Pre-Release Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2024-07-03; TCGplayer (English) group OP07 PRE is dated 2024-06-21 (12 days apart)"
+   ]
+  },
+  "5804": {
+   "set": "PRB01",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5805,
+   "singles": 312,
+   "first_added": "2024-07-30",
+   "evidence": [
+    "sealed products named 'The Best' = PRB-01 (TCGplayer group PRB01: Premium Booster -The Best-)",
+    "sealed product 'The Best Booster Box (Non-English)' sits in this expansion (3 of 4 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5805 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 3.05 over 16 printings worth 5 EUR or more",
+    "first product added 2024-07-30"
+   ]
+  },
+  "5805": {
+   "set": "PRB01",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5804,
+   "singles": 408,
+   "first_added": "2024-11-07",
+   "evidence": [
+    "sealed products named 'The Best' = PRB-01 (TCGplayer group PRB01: Premium Booster -The Best-)",
+    "sealed product 'The Best Booster Box' carries no Non-English label (4 sealed products, none labelled)",
+    "twin expansion 5804 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 3.05 over 16 printings worth 5 EUR or more",
+    "first product added 2024-11-07; TCGplayer (English) group PRB01 is dated 2024-11-08 (1 days apart)"
+   ]
+  },
+  "5850": {
+   "set": "ST14",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5611,
+   "singles": 17,
+   "first_added": "2024-08-12",
+   "evidence": [
+    "sealed product 'Starter Deck: 3D2Y (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5611 holds the same set with unlabelled (English) products",
+    "first product added 2024-08-12"
+   ]
+  },
+  "5887": {
+   "set": "OP09",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5755,
+   "singles": 160,
+   "first_added": "2024-09-03",
+   "evidence": [
+    "sealed product 'Emperors in the New World Booster (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5755 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 2.40 over 33 printings worth 5 EUR or more",
+    "first product added 2024-09-03"
+   ]
+  },
+  "5896": {
+   "set": "OP08",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2024-09-14",
+   "evidence": [
+    "sealed product 'Two Legends: Pre-Release Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2024-09-14; TCGplayer (English) group OP08 PRE is dated 2024-09-06 (8 days apart)"
+   ]
+  },
+  "5968": {
+   "set": "ST15",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5747,
+   "singles": 9,
+   "first_added": "2024-11-29",
+   "evidence": [
+    "sealed product 'Starter Deck: Edward.Newgate (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5747 holds the same set with unlabelled (English) products",
+    "first product added 2024-11-29"
+   ]
+  },
+  "5969": {
+   "set": "ST16",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5748,
+   "singles": 15,
+   "first_added": "2024-11-29",
+   "evidence": [
+    "sealed product 'Starter Deck: Green Uta (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5748 holds the same set with unlabelled (English) products",
+    "first product added 2024-11-29"
+   ]
+  },
+  "5970": {
+   "set": "ST17",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5749,
+   "singles": 9,
+   "first_added": "2024-11-29",
+   "evidence": [
+    "sealed product 'Starter Deck: Donquixote Doflamingo (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5749 holds the same set with unlabelled (English) products",
+    "first product added 2024-11-29"
+   ]
+  },
+  "5971": {
+   "set": "ST18",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5750,
+   "singles": 9,
+   "first_added": "2024-11-29",
+   "evidence": [
+    "sealed product 'Starter Deck: Purple Monkey.D.Luffy (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5750 holds the same set with unlabelled (English) products",
+    "first product added 2024-11-29"
+   ]
+  },
+  "5972": {
+   "set": "ST19",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5751,
+   "singles": 8,
+   "first_added": "2024-11-29",
+   "evidence": [
+    "sealed product 'Starter Deck: Purple Smoker (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5751 holds the same set with unlabelled (English) products",
+    "first product added 2024-11-29"
+   ]
+  },
+  "5973": {
+   "set": "ST20",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5752,
+   "singles": 9,
+   "first_added": "2024-11-29",
+   "evidence": [
+    "sealed product 'Starter Deck: Charlotte Katakuri (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5752 holds the same set with unlabelled (English) products",
+    "first product added 2024-11-29"
+   ]
+  },
+  "5974": {
+   "set": "OP10",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5975,
+   "singles": 153,
+   "first_added": "2025-03-13",
+   "evidence": [
+    "sealed product 'Royal Blood Booster' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 5975 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.72 over 25 printings worth 5 EUR or more",
+    "first product added 2025-03-13; TCGplayer (English) group OP10 is dated 2025-03-21 (8 days apart)"
+   ]
+  },
+  "5975": {
+   "set": "OP10",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 5974,
+   "singles": 152,
+   "first_added": "2024-11-29",
+   "evidence": [
+    "sealed product 'Royal Blood Booster (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5974 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.72 over 25 printings worth 5 EUR or more",
+    "first product added 2024-11-29"
+   ]
+  },
+  "5979": {
+   "set": "OP09",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2024-12-05",
+   "evidence": [
+    "sealed product 'Emperors in the New World: 2nd Anniversary Tournament Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2024-12-05; TCGplayer (English) group OP09 ANN is dated 2024-12-06 (1 days apart)"
+   ]
+  },
+  "5998": {
+   "set": "ST21",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5999,
+   "singles": 32,
+   "first_added": "2025-03-12",
+   "evidence": [
+    "sealed product 'Starter Deck: EX Gear 5' carries no Non-English label (3 sealed products, none labelled)",
+    "twin expansion 5999 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 0.31 over 7 printings worth 5 EUR or more",
+    "first product added 2025-03-12; TCGplayer (English) group ST-21 is dated 2025-03-14 (2 days apart)"
+   ]
+  },
+  "5999": {
+   "set": "ST21",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5998,
+   "singles": 32,
+   "first_added": "2025-01-29",
+   "evidence": [
+    "sealed product 'Starter Deck: EX Gear 5 (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5998 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 0.31 over 7 printings worth 5 EUR or more",
+    "first product added 2025-01-29"
+   ]
+  },
+  "6018": {
+   "set": "EB02",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6028,
+   "singles": 106,
+   "first_added": "2025-01-26",
+   "evidence": [
+    "sealed product 'Anime 25th Collection Booster (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6028 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 3.63 over 48 printings worth 5 EUR or more",
+    "first product added 2025-01-26"
+   ]
+  },
+  "6028": {
+   "set": "EB02",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6018,
+   "singles": 106,
+   "first_added": "2025-04-30",
+   "evidence": [
+    "sealed product 'Anime 25th Collection Booster' carries no Non-English label (3 sealed products, none labelled)",
+    "twin expansion 6018 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 3.63 over 48 printings worth 5 EUR or more",
+    "first product added 2025-04-30; TCGplayer (English) group EB02 is dated 2025-05-09 (9 days apart)"
+   ]
+  },
+  "6029": {
+   "set": "ST01",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5237,
+   "singles": 18,
+   "first_added": "2023-07-19",
+   "evidence": [
+    "sealed product 'Starter Deck: Straw Hat Crew (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5237 holds the same set with unlabelled (English) products",
+    "first product added 2023-07-19"
+   ]
+  },
+  "6030": {
+   "set": "ST02",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5238,
+   "singles": 17,
+   "first_added": "2025-02-04",
+   "evidence": [
+    "sealed product 'Starter Deck: Worst Generation (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5238 holds the same set with unlabelled (English) products",
+    "first product added 2025-02-04"
+   ]
+  },
+  "6031": {
+   "set": "ST03",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5239,
+   "singles": 17,
+   "first_added": "2025-02-04",
+   "evidence": [
+    "sealed product 'Starter Deck: The Seven Warlords of the Sea (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5239 holds the same set with unlabelled (English) products",
+    "first product added 2025-02-04"
+   ]
+  },
+  "6032": {
+   "set": "ST04",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5240,
+   "singles": 17,
+   "first_added": "2025-02-04",
+   "evidence": [
+    "sealed product 'Starter Deck: Animal Kingdom Pirates (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5240 holds the same set with unlabelled (English) products",
+    "first product added 2025-02-04"
+   ]
+  },
+  "6033": {
+   "set": "OP11",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6034,
+   "singles": 158,
+   "first_added": "2025-05-26",
+   "evidence": [
+    "sealed product 'A Fist of Divine Speed Booster' carries no Non-English label (6 sealed products, none labelled)",
+    "twin expansion 6034 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.47 over 27 printings worth 5 EUR or more",
+    "first product added 2025-05-26; TCGplayer (English) group OP11 is dated 2025-06-06 (11 days apart)"
+   ]
+  },
+  "6034": {
+   "set": "OP11",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6033,
+   "singles": 157,
+   "first_added": "2025-03-14",
+   "evidence": [
+    "sealed product 'A Fist of Divine Speed Booster (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6033 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.47 over 27 printings worth 5 EUR or more",
+    "first product added 2025-03-14"
+   ]
+  },
+  "6090": {
+   "set": "OP10",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2025-03-15",
+   "evidence": [
+    "sealed product 'Royal Blood: Release Event Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2025-03-15; TCGplayer (English) group OP10 RE is dated 2025-03-14 (1 days apart)"
+   ]
+  },
+  "6138": {
+   "set": "ST22",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6270,
+   "singles": 31,
+   "first_added": "2025-05-13",
+   "evidence": [
+    "sealed product 'Starter Deck: EX Ace & Newgate (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6270 holds the same set with unlabelled (English) products",
+    "first product added 2025-05-13"
+   ]
+  },
+  "6147": {
+   "set": "ST28",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6224,
+   "singles": 15,
+   "first_added": "2025-06-06",
+   "evidence": [
+    "sealed product 'Starter Deck: Green Yellow Yamato' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6224 holds the same set with Non-English labelled products",
+    "first product added 2025-06-06; TCGplayer (English) group ST-28 is dated 2025-06-06 (0 days apart)"
+   ]
+  },
+  "6148": {
+   "set": "ST27",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6225,
+   "singles": 15,
+   "first_added": "2025-06-06",
+   "evidence": [
+    "sealed product 'Starter Deck: Black Marshall.D.Teach' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6225 holds the same set with Non-English labelled products",
+    "first product added 2025-06-06; TCGplayer (English) group ST-27 is dated 2025-06-06 (0 days apart)"
+   ]
+  },
+  "6149": {
+   "set": "ST26",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6226,
+   "singles": 15,
+   "first_added": "2025-06-06",
+   "evidence": [
+    "sealed product 'Starter Deck: Purple Black Monkey.D.Luffy' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6226 holds the same set with Non-English labelled products",
+    "first product added 2025-06-06; TCGplayer (English) group ST-26 is dated 2025-06-06 (0 days apart)"
+   ]
+  },
+  "6150": {
+   "set": "ST25",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6227,
+   "singles": 15,
+   "first_added": "2025-06-06",
+   "evidence": [
+    "sealed product 'Starter Deck: Blue Buggy' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6227 holds the same set with Non-English labelled products",
+    "first product added 2025-06-06; TCGplayer (English) group ST-25 is dated 2025-06-06 (0 days apart)"
+   ]
+  },
+  "6151": {
+   "set": "ST24",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6228,
+   "singles": 15,
+   "first_added": "2025-06-06",
+   "evidence": [
+    "sealed product 'Starter Deck: Green Jewelry Bonney' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6228 holds the same set with Non-English labelled products",
+    "first product added 2025-06-06; TCGplayer (English) group ST-24 is dated 2025-06-06 (0 days apart)"
+   ]
+  },
+  "6152": {
+   "set": "ST23",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6229,
+   "singles": 15,
+   "first_added": "2025-06-06",
+   "evidence": [
+    "sealed product 'Starter Deck: Red Shanks' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6229 holds the same set with Non-English labelled products",
+    "first product added 2025-06-06; TCGplayer (English) group ST-23 is dated 2025-06-06 (0 days apart)"
+   ]
+  },
+  "6157": {
+   "set": "OP12",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6186,
+   "singles": 156,
+   "first_added": "2025-06-19",
+   "evidence": [
+    "sealed product 'Legacy of the Master Booster (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6186 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.57 over 30 printings worth 5 EUR or more",
+    "first product added 2025-06-19"
+   ]
+  },
+  "6160": {
+   "set": "OP11",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2025-06-04",
+   "evidence": [
+    "sealed product 'A Fist of Divine Speed: Release Event Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2025-06-04; TCGplayer (English) group OP11 RE is dated 2025-05-30 (5 days apart)"
+   ]
+  },
+  "6186": {
+   "set": "OP12",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6157,
+   "singles": 157,
+   "first_added": "2025-08-15",
+   "evidence": [
+    "sealed product 'Legacy of the Master Booster Box' carries no Non-English label (6 sealed products, none labelled)",
+    "twin expansion 6157 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.57 over 30 printings worth 5 EUR or more",
+    "first product added 2025-08-15; TCGplayer (English) group OP12 is dated 2025-08-22 (7 days apart)"
+   ]
+  },
+  "6187": {
+   "set": "OP13",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6277,
+   "singles": 179,
+   "first_added": "2025-11-01",
+   "evidence": [
+    "sealed product 'Carrying on his Will Booster' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 6277 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 2.09 over 48 printings worth 5 EUR or more",
+    "first product added 2025-11-01; TCGplayer (English) group OP13 is dated 2025-11-07 (6 days apart)"
+   ]
+  },
+  "6215": {
+   "set": "ST09",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 5367,
+   "singles": 15,
+   "first_added": "2025-07-15",
+   "evidence": [
+    "sealed product 'Starter Deck: Yamato (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 5367 holds the same set with unlabelled (English) products",
+    "first product added 2025-07-15"
+   ]
+  },
+  "6224": {
+   "set": "ST28",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6147,
+   "singles": 15,
+   "first_added": "2025-09-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Green Yellow Yamato (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6147 holds the same set with unlabelled (English) products",
+    "first product added 2025-09-24"
+   ]
+  },
+  "6225": {
+   "set": "ST27",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6148,
+   "singles": 15,
+   "first_added": "2025-09-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Black Marshall.D.Teach (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6148 holds the same set with unlabelled (English) products",
+    "first product added 2025-09-24"
+   ]
+  },
+  "6226": {
+   "set": "ST26",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6149,
+   "singles": 15,
+   "first_added": "2025-09-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Purple Black Monkey.D.Luffy (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6149 holds the same set with unlabelled (English) products",
+    "first product added 2025-09-24"
+   ]
+  },
+  "6227": {
+   "set": "ST25",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6150,
+   "singles": 15,
+   "first_added": "2025-09-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Blue Buggy (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6150 holds the same set with unlabelled (English) products",
+    "first product added 2025-09-24"
+   ]
+  },
+  "6228": {
+   "set": "ST24",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6151,
+   "singles": 15,
+   "first_added": "2025-09-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Green Jewelry Bonney (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6151 holds the same set with unlabelled (English) products",
+    "first product added 2025-09-24"
+   ]
+  },
+  "6229": {
+   "set": "ST23",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6152,
+   "singles": 15,
+   "first_added": "2025-07-24",
+   "evidence": [
+    "sealed product 'Starter Deck: Red Shanks (Non-English)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6152 holds the same set with unlabelled (English) products",
+    "first product added 2025-07-24"
+   ]
+  },
+  "6233": {
+   "set": "PRB02",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6242,
+   "singles": 406,
+   "first_added": "2025-07-27",
+   "evidence": [
+    "sealed products named 'The Best Vol.2' = PRB-02 (TCGplayer group PRB02: Premium Booster -The Best- Vol. 2)",
+    "sealed product 'The Best Vol.2 Booster (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6242 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 3.38 over 45 printings worth 5 EUR or more",
+    "first product added 2025-07-27"
+   ]
+  },
+  "6242": {
+   "set": "PRB02",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6233,
+   "singles": 406,
+   "first_added": "2025-10-01",
+   "evidence": [
+    "sealed products named 'The Best Vol.2' = PRB-02 (TCGplayer group PRB02: Premium Booster -The Best- Vol. 2)",
+    "sealed product 'The Best Vol.2 Booster' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 6233 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 3.38 over 45 printings worth 5 EUR or more",
+    "first product added 2025-10-01; TCGplayer (English) group PRB02 is dated 2025-10-03 (2 days apart)"
+   ]
+  },
+  "6264": {
+   "set": "OP12",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2025-08-15",
+   "evidence": [
+    "sealed product 'Legacy of the Master - Release Event Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2025-08-15; TCGplayer (English) group OP12 RE is dated 2025-08-15 (0 days apart)"
+   ]
+  },
+  "6270": {
+   "set": "ST22",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6138,
+   "singles": 31,
+   "first_added": "2025-09-03",
+   "evidence": [
+    "sealed product 'Starter Deck: EX Ace & Newgate' carries no Non-English label (3 sealed products, none labelled)",
+    "twin expansion 6138 holds the same set with Non-English labelled products",
+    "first product added 2025-09-03; TCGplayer (English) group ST-22 is dated 2025-09-05 (2 days apart)"
+   ]
+  },
+  "6277": {
+   "set": "OP13",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6187,
+   "singles": 177,
+   "first_added": "2025-08-25",
+   "evidence": [
+    "sealed product 'Carrying on his Will Booster Box (Non-English)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6187 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 2.09 over 48 printings worth 5 EUR or more",
+    "first product added 2025-08-25"
+   ]
+  },
+  "6338": {
+   "set": "LT01",
+   "lang": "EN",
+   "kind": "deck-set",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 50,
+   "first_added": "2025-10-03",
+   "evidence": [
+    "sealed product 'Learn Together Deck Set 01' (TCGplayer group LT01)",
+    "sealed product 'Learn Together Deck Set 01' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2025-10-03; TCGplayer (English) group LT01 is dated 2025-10-03 (0 days apart)"
+   ]
+  },
+  "6372": {
+   "set": "OP13",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2025-12-05",
+   "evidence": [
+    "sealed product '3rd Anniversary Tournament Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2025-12-05; TCGplayer (English) group OP13 ANN is dated 2025-10-31 (35 days apart)"
+   ]
+  },
+  "6379": {
+   "set": "EB03",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6449,
+   "singles": 104,
+   "first_added": "2025-11-10",
+   "evidence": [
+    "sealed product 'Heroines Edition Booster (Asia Region Legal)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6449 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.56 over 27 printings worth 5 EUR or more",
+    "first product added 2025-11-10"
+   ]
+  },
+  "6411": {
+   "set": "OP14",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6432,
+   "singles": 159,
+   "first_added": "2025-12-02",
+   "evidence": [
+    "sealed product 'The Azure Sea's Seven Booster (Asia Region Legal)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6432 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.45 over 37 printings worth 5 EUR or more",
+    "first product added 2025-12-02"
+   ]
+  },
+  "6432": {
+   "set": "OP14",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6411,
+   "singles": 204,
+   "first_added": "2026-01-07",
+   "evidence": [
+    "sealed product 'The Azure Sea's Seven Booster' carries no Non-English label (6 sealed products, none labelled)",
+    "twin expansion 6411 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.45 over 37 printings worth 5 EUR or more",
+    "first product added 2026-01-07; TCGplayer (English) group OP14-EB04 is dated 2026-01-16 (9 days apart)"
+   ],
+   "also": [
+    "EB04"
+   ]
+  },
+  "6444": {
+   "set": "ST29",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6445,
+   "singles": 31,
+   "first_added": "2026-01-09",
+   "evidence": [
+    "sealed product 'Starter Deck: Egghead' carries no Non-English label (3 sealed products, none labelled)",
+    "twin expansion 6445 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 0.32 over 5 printings worth 5 EUR or more",
+    "first product added 2026-01-09; TCGplayer (English) group ST-29 is dated 2026-01-16 (7 days apart)"
+   ]
+  },
+  "6445": {
+   "set": "ST29",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6444,
+   "singles": 31,
+   "first_added": "2026-01-20",
+   "evidence": [
+    "sealed product 'Starter Deck: Egghead (Asia Region Legal)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6444 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 0.32 over 5 printings worth 5 EUR or more",
+    "first product added 2026-01-20"
+   ]
+  },
+  "6446": {
+   "set": "OP14",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 89,
+   "first_added": "2026-01-11",
+   "evidence": [
+    "sealed product 'The Azure Sea's Seven - Release Event Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2026-01-11; TCGplayer (English) group OP14 RE is dated 2026-01-09 (2 days apart)"
+   ]
+  },
+  "6449": {
+   "set": "EB03",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6379,
+   "singles": 100,
+   "first_added": "2026-02-09",
+   "evidence": [
+    "sealed product 'Heroines Edition Booster' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 6379 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.56 over 27 printings worth 5 EUR or more",
+    "first product added 2026-02-09; TCGplayer (English) group EB03 is dated 2026-02-20 (11 days apart)"
+   ]
+  },
+  "6456": {
+   "set": "OP15",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6504,
+   "singles": 199,
+   "first_added": "2026-03-27",
+   "evidence": [
+    "sealed product 'Adventure on Kami’s Island Booster Box Case' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 6504 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.59 over 34 printings worth 5 EUR or more",
+    "first product added 2026-03-27; TCGplayer (English) group OP15-EB04 is dated 2026-04-03 (7 days apart)"
+   ],
+   "also": [
+    "EB04"
+   ]
+  },
+  "6457": {
+   "set": "OP16",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6606,
+   "singles": 158,
+   "first_added": "2026-06-02",
+   "evidence": [
+    "sealed product 'The Time of Battle Booster Box Case' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 6606 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.47 over 31 printings worth 5 EUR or more",
+    "first product added 2026-06-02; TCGplayer (English) group OP16 is dated 2026-06-12 (10 days apart)"
+   ]
+  },
+  "6478": {
+   "set": "EB04",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": null,
+   "singles": 87,
+   "first_added": "2026-02-02",
+   "evidence": [
+    "sealed product 'Egghead Crisis Booster Box (Asia Region Lega)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "first product added 2026-02-02"
+   ]
+  },
+  "6492": {
+   "set": "OP17",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6723,
+   "singles": 178,
+   "first_added": "2026-08-20",
+   "evidence": [
+    "sealed product 'OP17 Booster Box Case' carries no Non-English label (6 sealed products, none labelled)",
+    "twin expansion 6723 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.62 over 38 printings worth 5 EUR or more",
+    "first product added 2026-08-20; TCGplayer (English) group OP17 is dated 2026-08-28 (8 days apart)"
+   ]
+  },
+  "6498": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 16,
+   "first_added": "2026-02-20",
+   "evidence": [
+    "no sealed product in this expansion, so no language label to read"
+   ]
+  },
+  "6501": {
+   "set": "MIXED",
+   "lang": "EN",
+   "kind": "demo-deck",
+   "confidence": "low",
+   "twin": null,
+   "singles": 12,
+   "first_added": "2026-02-20",
+   "evidence": [
+    "sealed products named 'Demo Deck' (TCGplayer group OP-DD)",
+    "sealed product 'Demo Deck: Monkey.D.Luffy (OP01-003)' carries no Non-English label (3 sealed products, none labelled)"
+   ]
+  },
+  "6504": {
+   "set": "OP15",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6456,
+   "singles": 155,
+   "first_added": "2026-03-01",
+   "evidence": [
+    "sealed product 'Adventure on Kami's Island Booster (Asia Region Legal)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6456 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.59 over 34 printings worth 5 EUR or more",
+    "first product added 2026-03-01"
+   ]
+  },
+  "6552": {
+   "set": "OP15",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 90,
+   "first_added": "2026-04-14",
+   "evidence": [
+    "sealed product 'OP15-EB04 Release Event Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2026-04-14; TCGplayer (English) group OP15 RE is dated 2026-03-27 (18 days apart)"
+   ]
+  },
+  "6560": {
+   "set": "ST30",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6608,
+   "singles": 34,
+   "first_added": "2026-04-24",
+   "evidence": [
+    "sealed product 'Starter Deck: EX Luffy & Ace (Asia Region Legal)' sits in this expansion (2 of 2 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6608 holds the same set with unlabelled (English) products",
+    "first product added 2026-04-24"
+   ]
+  },
+  "6562": {
+   "set": "EB05",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6945,
+   "singles": 100,
+   "first_added": "2026-10-22",
+   "evidence": [
+    "sealed product 'Heroines Edition Vol.2 Booster' carries no Non-English label (5 sealed products, none labelled)",
+    "twin expansion 6945 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.21 over 32 printings worth 5 EUR or more",
+    "first product added 2026-10-22; TCGplayer (English) group EB05 is dated 2026-10-30 (8 days apart)"
+   ]
+  },
+  "6606": {
+   "set": "OP16",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6457,
+   "singles": 158,
+   "first_added": "2026-06-02",
+   "evidence": [
+    "sealed product 'The Time of Battle Booster Box (Asia Region Legal)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6457 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.47 over 31 printings worth 5 EUR or more",
+    "first product added 2026-06-02"
+   ]
+  },
+  "6608": {
+   "set": "ST30",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6560,
+   "singles": 34,
+   "first_added": "2026-06-04",
+   "evidence": [
+    "sealed product 'Starter Deck EX: \"\"Luffy & Ace\"\" Bonus Pack Booster' carries no Non-English label (4 sealed products, none labelled)",
+    "twin expansion 6560 holds the same set with Non-English labelled products",
+    "first product added 2026-06-04; TCGplayer (English) group ST-30 is dated 2026-06-12 (8 days apart)"
+   ]
+  },
+  "6609": {
+   "set": "OP16",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2026-06-06",
+   "evidence": [
+    "sealed product 'The Time of Battle - Release Event Pack' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2026-06-06; TCGplayer (English) group OP16 RE is dated 2026-06-05 (1 days apart)"
+   ]
+  },
+  "6625": {
+   "set": "MIXED",
+   "lang": "JP",
+   "kind": "promo",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 79,
+   "first_added": "2026-01-09",
+   "evidence": [
+    "every sealed product here carries a Japanese / Non-English / Asia Region Legal label, for example 'Premium Card Collection - Best Selection Vol.2 (Asia Region Legal)'",
+    "first product added 2026-01-09"
+   ]
+  },
+  "6645": {
+   "set": "ST36",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6708,
+   "singles": 15,
+   "first_added": "2026-07-31",
+   "evidence": [
+    "sealed product 'Starter Deck: Yellow Eustass \"\"Captain\"\" Kid' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6708 holds the same set with Non-English labelled products",
+    "first product added 2026-07-31; TCGplayer (English) group ST-36 is dated 2026-07-31 (0 days apart)"
+   ]
+  },
+  "6646": {
+   "set": "ST35",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6709,
+   "singles": 15,
+   "first_added": "2026-07-31",
+   "evidence": [
+    "sealed product 'Starter Deck: Red/Black Sabo' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6709 holds the same set with Non-English labelled products",
+    "first product added 2026-07-31; TCGplayer (English) group ST-35 is dated 2026-07-31 (0 days apart)"
+   ]
+  },
+  "6647": {
+   "set": "ST34",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6710,
+   "singles": 15,
+   "first_added": "2026-07-31",
+   "evidence": [
+    "sealed product 'Starter Deck: Purple Charlotte Katakuri' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6710 holds the same set with Non-English labelled products",
+    "first product added 2026-07-31; TCGplayer (English) group ST-34 is dated 2026-07-31 (0 days apart)"
+   ]
+  },
+  "6648": {
+   "set": "ST33",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6711,
+   "singles": 15,
+   "first_added": "2026-07-30",
+   "evidence": [
+    "sealed product 'Starter Deck: Blue Kuzan' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6711 holds the same set with Non-English labelled products",
+    "first product added 2026-07-30; TCGplayer (English) group ST-33 is dated 2026-07-31 (1 days apart)"
+   ]
+  },
+  "6649": {
+   "set": "ST32",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6712,
+   "singles": 15,
+   "first_added": "2026-07-30",
+   "evidence": [
+    "sealed product 'Starter Deck: Green Roronoa Zoro' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6712 holds the same set with Non-English labelled products",
+    "first product added 2026-07-30; TCGplayer (English) group ST-32 is dated 2026-07-31 (1 days apart)"
+   ]
+  },
+  "6650": {
+   "set": "ST31",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6713,
+   "singles": 15,
+   "first_added": "2026-07-30",
+   "evidence": [
+    "sealed product 'Starter Deck: Red Monkey.D.Luffy' carries no Non-English label (2 sealed products, none labelled)",
+    "twin expansion 6713 holds the same set with Non-English labelled products",
+    "first product added 2026-07-30; TCGplayer (English) group ST-31 is dated 2026-07-31 (1 days apart)"
+   ]
+  },
+  "6677": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 23,
+   "first_added": "2023-02-14",
+   "evidence": [
+    "no sealed product in this expansion, so no language label to read"
+   ]
+  },
+  "6678": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 4,
+   "first_added": "2026-08-12",
+   "evidence": [
+    "no sealed product in this expansion, so no language label to read"
+   ]
+  },
+  "6684": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 71,
+   "first_added": "2023-02-14",
+   "evidence": [
+    "no sealed product in this expansion, so no language label to read"
+   ]
+  },
+  "6685": {
+   "set": "MIXED",
+   "lang": "unknown",
+   "kind": "promo",
+   "confidence": "none",
+   "twin": null,
+   "singles": 3,
+   "first_added": "2026-08-12",
+   "evidence": [
+    "no sealed product in this expansion, so no language label to read"
+   ]
+  },
+  "6707": {
+   "set": "OP17",
+   "lang": "EN",
+   "kind": "release-event",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 77,
+   "first_added": "2026-08-22",
+   "evidence": [
+    "sealed product '4th Anniversary Tournament Pack - OP17' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2026-08-22; TCGplayer (English) group OP17 RE is dated 2026-08-21 (1 days apart)"
+   ]
+  },
+  "6708": {
+   "set": "ST36",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6645,
+   "singles": 13,
+   "first_added": "2026-09-22",
+   "evidence": [
+    "sealed product 'Starter Deck: Yellow Eustass \"\"Captain\"\" Kid (Asia Region Legal)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6645 holds the same set with unlabelled (English) products",
+    "first product added 2026-09-22"
+   ]
+  },
+  "6709": {
+   "set": "ST35",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6646,
+   "singles": 14,
+   "first_added": "2026-09-22",
+   "evidence": [
+    "sealed product 'Starter Deck: Red/Black Sabo (Asia Region Legal)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6646 holds the same set with unlabelled (English) products",
+    "first product added 2026-09-22"
+   ]
+  },
+  "6710": {
+   "set": "ST34",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6647,
+   "singles": 14,
+   "first_added": "2026-09-22",
+   "evidence": [
+    "sealed product 'Starter Deck: Purple Charlotte Katakuri (Asia Region Legal)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6647 holds the same set with unlabelled (English) products",
+    "first product added 2026-09-22"
+   ]
+  },
+  "6711": {
+   "set": "ST33",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6648,
+   "singles": 15,
+   "first_added": "2026-09-22",
+   "evidence": [
+    "sealed product 'Starter Deck: Blue Kuzan (Asia Region Legal)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6648 holds the same set with unlabelled (English) products",
+    "first product added 2026-09-22"
+   ]
+  },
+  "6712": {
+   "set": "ST32",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6649,
+   "singles": 15,
+   "first_added": "2026-09-10",
+   "evidence": [
+    "sealed product 'Starter Deck: Green Roronoa Zoro (Asia Region Legal)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6649 holds the same set with unlabelled (English) products",
+    "first product added 2026-09-10"
+   ]
+  },
+  "6713": {
+   "set": "ST31",
+   "lang": "JP",
+   "kind": "starter",
+   "confidence": "high",
+   "twin": 6650,
+   "singles": 14,
+   "first_added": "2026-09-22",
+   "evidence": [
+    "sealed product 'Starter Deck: Red Monkey.D.Luffy (Asia Region Legal)' sits in this expansion (1 of 1 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6650 holds the same set with unlabelled (English) products",
+    "first product added 2026-09-22"
+   ]
+  },
+  "6723": {
+   "set": "OP17",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6492,
+   "singles": 178,
+   "first_added": "2026-08-28",
+   "evidence": [
+    "sealed product 'The World's Strongest Warriors Booster (Asia Region Legal)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6492 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.62 over 38 printings worth 5 EUR or more",
+    "first product added 2026-08-28"
+   ]
+  },
+  "6770": {
+   "set": "SD01",
+   "lang": "EN",
+   "kind": "deck-set",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 28,
+   "first_added": "2026-09-18",
+   "evidence": [
+    "sealed product 'Set Sail Deck Set' (TCGplayer group SD01)",
+    "sealed product 'Set Sail Deck Set' carries no Non-English label (3 sealed products, none labelled)",
+    "first product added 2026-09-18; TCGplayer (English) group SD01 is dated 2026-09-18 (0 days apart)"
+   ]
+  },
+  "6772": {
+   "set": "OP18",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6987,
+   "singles": 162,
+   "first_added": "2026-11-13",
+   "evidence": [
+    "sealed product 'The Dominance of God Booster Box Case' carries no Non-English label (4 sealed products, none labelled)",
+    "twin expansion 6987 holds the same set with Non-English labelled products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.28 over 27 printings worth 5 EUR or more",
+    "first product added 2026-11-13; TCGplayer (English) group OP18 is dated 2026-11-20 (7 days apart)"
+   ]
+  },
+  "6773": {
+   "set": "OP19",
+   "lang": "EN",
+   "kind": "booster",
+   "confidence": "low",
+   "twin": null,
+   "singles": 0,
+   "first_added": "2026-09-18",
+   "evidence": [
+    "set code read from the sealed product name 'OP19 Booster'",
+    "sealed product 'OP19 Booster' carries no Non-English label (3 sealed products, none labelled)",
+    "first product added 2026-09-18; TCGplayer (English) group OP19 is dated 2027-03-05 (168 days apart)"
+   ]
+  },
+  "6945": {
+   "set": "EB05",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6562,
+   "singles": 96,
+   "first_added": "2026-11-20",
+   "evidence": [
+    "sealed product 'Heroines Edition Vol.2 Booster Box (Asia Region Legal)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6562 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.21 over 32 printings worth 5 EUR or more",
+    "first product added 2026-11-20"
+   ]
+  },
+  "6976": {
+   "set": "OP18",
+   "lang": "unknown",
+   "kind": "release-event",
+   "confidence": "none",
+   "twin": null,
+   "singles": 75,
+   "first_added": "2026-11-23",
+   "evidence": [
+    "no sealed product yet; 75 singles of one set is the release-event pack pattern",
+    "no sealed product in this expansion, so no language label to read"
+   ]
+  },
+  "6987": {
+   "set": "OP18",
+   "lang": "JP",
+   "kind": "booster",
+   "confidence": "high",
+   "twin": 6772,
+   "singles": 162,
+   "first_added": "2026-11-26",
+   "evidence": [
+    "sealed product 'The Dominance of God Booster Box (Asia Region Legal)' sits in this expansion (3 of 3 sealed products carry a Japanese / Non-English / Asia Region Legal label)",
+    "twin expansion 6772 holds the same set with unlabelled (English) products",
+    "price level (context, not a rule): median trend ratio English / Japanese twin = 1.28 over 27 printings worth 5 EUR or more",
+    "first product added 2026-11-26"
+   ]
+  },
+  "7005": {
+   "set": "ST38",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 17,
+   "first_added": "2026-12-17",
+   "evidence": [
+    "sealed product 'Starter Deck: Baroque Works' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2026-12-17; TCGplayer (English) group ST-38 is dated 2026-12-18 (1 days apart)"
+   ]
+  },
+  "7006": {
+   "set": "ST37",
+   "lang": "EN",
+   "kind": "starter",
+   "confidence": "medium",
+   "twin": null,
+   "singles": 17,
+   "first_added": "2026-12-17",
+   "evidence": [
+    "sealed product 'Starter Deck: The Desert Princess and the Pirates' carries no Non-English label (1 sealed products, none labelled)",
+    "first product added 2026-12-17; TCGplayer (English) group ST-37 is dated 2026-12-18 (1 days apart)"
+   ]
+  }
+ }
+}

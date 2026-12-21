@@ -1,0 +1,1185 @@
+{
+  "name": "bounty-check red flags",
+  "version": 1,
+  "checked": "2026-12-21",
+  "note": "Weighted risk signs for a listing of ONE PIECE CARD GAME cards, slabs or sealed product. The score is the sum of the weights of the signs found, capped at 100. Weights are judgment, not measured: nobody has tested them against a set of known fakes. Each sign counts once. A low score means no risk signs were found in what the user gave; it does not say the item is real.",
+  "attribution": "Scoring design (additive weights, bands, a word right after a negation is a note and not a sign) adapted from card-skill by Jakeschincariol, MIT licence, https://github.com/Jakeschincariol/card-skill . Word lists, sealed, slab and card-code rules were rewritten for the ONE PIECE CARD GAME.",
+  "score_cap": 100,
+  "bands": [
+    {
+      "band": "low",
+      "min": 0,
+      "max": 19,
+      "label": "LOW"
+    },
+    {
+      "band": "medium",
+      "min": 20,
+      "max": 49,
+      "label": "MEDIUM"
+    },
+    {
+      "band": "high",
+      "min": 50,
+      "max": 100,
+      "label": "HIGH"
+    }
+  ],
+  "negation": {
+    "note": "A flag word right after one of these words (with small filler words in between) is reported as a note and not scored. Japanese: a flag word followed by one of post_ja.",
+    "before": [
+      "not",
+      "no",
+      "never",
+      "non",
+      "without",
+      "isn't",
+      "isnt",
+      "aren't",
+      "arent",
+      "wasn't",
+      "wasnt",
+      "pas",
+      "sans",
+      "ni",
+      "sin",
+      "senza",
+      "kein",
+      "keine",
+      "nicht",
+      "nie"
+    ],
+    "fillers": [
+      "a",
+      "an",
+      "the",
+      "any",
+      "been",
+      "is",
+      "are",
+      "was",
+      "or",
+      "nor",
+      "and",
+      "es",
+      "un",
+      "una",
+      "une",
+      "de",
+      "des",
+      "du",
+      "e",
+      "è",
+      "o",
+      "ein",
+      "eine",
+      "et",
+      "ou",
+      "y"
+    ],
+    "post_ja": [
+      "ではありません",
+      "ではない",
+      "じゃない",
+      "じゃありません",
+      "ではございません",
+      "ではなく"
+    ]
+  },
+  "text_flags": [
+    {
+      "id": "fake_words",
+      "group": "words",
+      "weight": 40,
+      "label": "Words that name a copy",
+      "reason": "The text uses a word sellers of copies use: proxy, replica, orica (Japanese for a custom card), fan made, unofficial and similar. Sellers add these words so the sale counts as 'described'. Bandai's 2026-07-10 rules forbid selling cards copied from its designs.",
+      "ask": "Is this an official Bandai printing? Say yes or no in writing, in the platform's chat.",
+      "patterns": [
+        "\\bprox(?:y|ies)\\b(?!\\s+(?:service|shipping|buyer|bid|bidding|shopping|purchase))",
+        "\\breplicas?\\b",
+        "\\brepros?\\b",
+        "\\breproductions?\\b",
+        "\\boricas?\\b",
+        "\\bfan[\\s-]?made\\b",
+        "\\bfan[\\s-]?art\\b",
+        "\\bfakes?\\b",
+        "\\bcounterfeits?\\b",
+        "\\bbootlegs?\\b",
+        "\\bknock[\\s-]?offs?\\b",
+        "プロキシ",
+        "レプリカ",
+        "オリカ",
+        "自作",
+        "偽物",
+        "ファンメイド",
+        "コピー品",
+        "\\br[ée]pliques?\\b",
+        "\\bcontrefa[cç]ons?\\b",
+        "\\bfausses? cartes?\\b",
+        "\\br[ée]plicas?\\b",
+        "\\bfalsificaci[oó]n(?:es)?\\b",
+        "\\bfals[oa]s?\\b",
+        "\\bfalsi\\b",
+        "\\bcontraffatt[oaie]\\b",
+        "\\bcontraffazion[ei]\\b",
+        "\\briproduzion[ei]\\b",
+        "\\breplik(?:a|en)?\\b",
+        "\\bf[äa]lschung(?:en)?\\b",
+        "\\bnachbildung(?:en)?\\b"
+      ],
+      "patterns_literal": [
+        "\\bnot (?:an? )?official\\b",
+        "\\bunofficial\\b",
+        "\\bnon[\\s-]?official\\b",
+        "\\bnot (?:an? )?original\\b",
+        "\\bnot (?:an? )?authentic\\b",
+        "\\bnon[\\s-]?authentic\\b",
+        "\\bnot (?:a )?genuine\\b",
+        "\\bnot (?:a )?real\\b",
+        "非公式",
+        "非公認",
+        "\\bnon officiel(?:le)?s?\\b",
+        "\\bpas officiel(?:le)?s?\\b",
+        "\\bno oficial(?:es)?\\b",
+        "\\bnon ufficial[ei]\\b",
+        "\\binoffiziell\\w*",
+        "\\bnicht original\\b"
+      ],
+      "sources": [
+        "bandai_ip",
+        "bandai_warning",
+        "psa_report",
+        "refpack"
+      ],
+      "example": "OP05-119 Luffy manga proxy card",
+      "negated_example": "OP05-119 Luffy manga, official card, not a proxy"
+    },
+    {
+      "id": "custom_words",
+      "group": "words",
+      "weight": 25,
+      "label": "Custom, handmade or altered",
+      "reason": "Custom, handmade and altered cards are not official versions. An alter is a real card painted over or a full print: graders treat it as altered and it sells as art, not as the card. If the listing is for an accessory (sleeves, playmat, case), ignore this sign.",
+      "ask": "Is this an untouched official card, or a custom or altered one?",
+      "patterns": [
+        "\\bcustom\\b(?!\\s+(?:sleeves?|playmats?|mats?|cases?|stands?|frames?|display|deck box|binder|toploader))",
+        "\\bcustomi[sz]ed\\b",
+        "\\bhand[\\s-]?made\\b",
+        "\\bhand[\\s-]?painted\\b",
+        "\\baltered\\b",
+        "\\balter art\\b",
+        "カスタム",
+        "ハンドメイド",
+        "\\bpersonnalis[ée]e?s?\\b",
+        "\\bpersonalizad[oa]s?\\b",
+        "\\bpersonalizzat[oaie]\\b"
+      ],
+      "sources": [
+        "bandai_ip",
+        "refpack"
+      ],
+      "example": "Luffy gear 5 custom card holo",
+      "negated_example": "Luffy gear 5 official card, not custom"
+    },
+    {
+      "id": "novelty_words",
+      "group": "words",
+      "weight": 25,
+      "label": "Novelty, metal or plated card",
+      "reason": "Novelty, metal, gold-plated and plastic cards are reported as replica goods (a retailer article on PSA's 2025 report names 'replica' and 'metal card' listings). Modern ONE PIECE CARD GAME cards are printed on card stock. Some vintage lines do have metal cards, so check the line before you read this as a sign on a vintage item.",
+      "ask": "What is the card made of, and which official product did it come from?",
+      "patterns": [
+        "\\bnovelty\\b",
+        "\\bmetal cards?\\b",
+        "\\bgold metal\\b",
+        "\\bgold[\\s-]?plated\\b",
+        "\\b24k\\b",
+        "\\bpvc cards?\\b",
+        "\\bplastic cards?\\b",
+        "メタルカード"
+      ],
+      "sources": [
+        "psa_report",
+        "refpack"
+      ],
+      "example": "One Piece Luffy gold metal card collection",
+      "negated_example": "One Piece Luffy card, not a metal card"
+    },
+    {
+      "id": "reprint_word",
+      "group": "words",
+      "weight": 15,
+      "label": "The word 'reprint'",
+      "reason": "Official reprints exist (the index labels them 'Reprint', for example in PRB-01 and PRB-02), and sellers of copies use the same word. The word alone does not tell which one this is. In the 18,500 USD fake-slab case reported in September 2026, PSA called the card an 'unauthorized reprint'.",
+      "ask": "Which official product is this reprint from (for example PRB-01)? Please show the bottom of the card with the code.",
+      "patterns": [
+        "\\bre[\\s-]?prints?\\b",
+        "\\breprinted\\b",
+        "\\bnachdruck\\b",
+        "\\br[ée]impression\\b",
+        "\\breimpresi[oó]n\\b",
+        "\\bristampa\\b"
+      ],
+      "sources": [
+        "vault_case",
+        "refpack"
+      ],
+      "index_aware": "If the index lists an official Reprint version of the code in the title, this becomes a note and is not scored.",
+      "example": "Shanks reprint card holo",
+      "negated_example": "Shanks first print, not a reprint"
+    },
+    {
+      "id": "read_description",
+      "group": "words",
+      "weight": 15,
+      "label": "'Read description'",
+      "reason": "A title that sends you to the description often keeps the key fact out of the title: a copy, damage, or a card that is not included. Read every line of the description and paste it into this check.",
+      "ask": "What does the description say that the title does not? Please state condition and whether the card is official.",
+      "patterns_literal": [
+        "\\bread (?:the )?(?:full )?desc(?:ription)?\\b",
+        "\\bsee (?:the )?desc(?:ription)?\\b",
+        "\\bplease read\\b",
+        "\\bread carefully\\b",
+        "説明文?必読",
+        "プロフ必読",
+        "\\blire (?:la )?description\\b",
+        "\\bleer (?:la )?descripci[oó]n\\b",
+        "\\bleggere (?:la )?descrizione\\b",
+        "\\bbeschreibung lesen\\b"
+      ],
+      "sources": [
+        "refpack"
+      ],
+      "basis": "Listing practice; no ONE PIECE CARD GAME source read for this point.",
+      "example": "OP05-119 Luffy SEC read description"
+    },
+    {
+      "id": "no_card_words",
+      "group": "words",
+      "weight": 35,
+      "label": "The card may not be in the sale",
+      "reason": "Words such as 'box only', 'empty box', 'photo only', 'digital' or 'printable' mean the buyer may receive packaging, a picture or a file, not the card.",
+      "ask": "Exactly what will I receive in the parcel? Please list it.",
+      "patterns_literal": [
+        "\\bbox only\\b",
+        "\\bempty (?:box|case|display|slab)\\b",
+        "\\bno cards\\b",
+        "\\bcards? not included\\b",
+        "\\b(?:photo|picture|image) only\\b",
+        "\\bjust (?:a |the )?(?:photo|picture|image)\\b",
+        "\\bdigital (?:card|file|download|copy|item|image)s?\\b",
+        "\\bprintable\\b",
+        "\\bprint file\\b",
+        "空箱",
+        "(?:写真|画像)のみ"
+      ],
+      "sources": [],
+      "basis": "Logic: the words describe an item that is not the card. No source needed.",
+      "example": "OP-05 booster box empty box only"
+    },
+    {
+      "id": "grade_claim_raw",
+      "group": "words",
+      "weight": 10,
+      "label": "Raw card sold with a grade claim",
+      "reason": "'PSA 10 candidate', 'should grade 10' and similar words are the seller's guess. Only the grading company grades. Price the card as raw.",
+      "ask": "Has this card been graded? If not, please send front and back photos out of the sleeve so I can judge centering and corners.",
+      "patterns_literal": [
+        "\\b(?:psa|bgs|cgc)\\s*(?:10|9\\.5|9)\\s*(?:quality|candidate|contender|ready|worthy|potential|\\?)",
+        "\\b(?:potential|possible|future)\\s+(?:psa|bgs|cgc)\\b",
+        "\\b(?:should|could|would|will|might|may)\\s+grade\\b",
+        "\\bgem mint candidate\\b",
+        "psa\\s*10\\s*(?:相当|級|候補|狙い)"
+      ],
+      "sources": [],
+      "basis": "Logic: an ungraded card has no grade. Not a fake sign, a pricing trap.",
+      "example": "OP06-118 Zoro manga PSA 10 candidate"
+    },
+    {
+      "id": "preorder",
+      "group": "words",
+      "weight": 10,
+      "label": "Pre-order: the seller does not hold the item",
+      "reason": "On a pre-order you pay now for an item the seller does not have yet. Delivery, allocation and final price are uncertain, and buyer-protection windows can close before the release date.",
+      "ask": "Do you have the item in hand today? If not, what is the delivery date and what happens if your supplier cuts the order?",
+      "patterns": [
+        "\\bpre[\\s-]?orders?\\b",
+        "\\bpre[\\s-]?sale\\b",
+        "予約",
+        "\\bpr[ée]commande\\b",
+        "\\bpreventa\\b",
+        "\\bprevendita\\b",
+        "\\bvorbestellung\\b"
+      ],
+      "sources": [],
+      "basis": "Logic and the pack's own rule: buy a known item that the seller holds.",
+      "example": "OP-19 booster box pre-order ships March",
+      "negated_example": "OP-18 booster box in hand, not a pre-order"
+    },
+    {
+      "id": "resealed_words",
+      "group": "sealed",
+      "weight": 35,
+      "label": "Resealed or opened box",
+      "reason": "The text says the product was resealed, rewrapped or opened. A box that was opened can have had its best packs removed. One buyer review reports a Japanese OP-09 box opened and resealed; re-shrink-wrapped boxes are documented in Japan for Pokemon.",
+      "ask": "Was this box ever opened or rewrapped? If yes, by whom and why?",
+      "patterns": [
+        "\\bre[\\s-]?seal(?:ed|ing)?\\b",
+        "\\bre[\\s-]?wrapped\\b",
+        "\\bre[\\s-]?shr[iu]nk(?:ed)?\\b",
+        "\\bopen(?:ed)? box\\b",
+        "\\bbox (?:was |is |has been )?opened\\b",
+        "再シュリンク",
+        "開封済"
+      ],
+      "sources": [
+        "bestbuy_review",
+        "reshrink",
+        "refpack"
+      ],
+      "example": "OP-09 booster box resealed",
+      "negated_example": "OP-09 booster box factory sealed, never resealed"
+    },
+    {
+      "id": "weighed_words",
+      "group": "sealed",
+      "weight": 25,
+      "label": "Weighed, searched or 'heavy' packs",
+      "reason": "Packs that were weighed or searched are sorted: the seller keeps or prices up the packs likely to hold a hit, and the rest is what is left. 'Heavy pack' listings are reported on Yahoo Auctions Japan. A 'heavy' claim cannot be checked before opening, so the premium buys a chance, not a card.",
+      "ask": "Were these packs weighed or taken from a box that was already opened?",
+      "patterns": [
+        "\\bweighed\\b",
+        "\\bheavy packs?\\b",
+        "\\blight packs?\\b",
+        "\\bsearched\\b",
+        "\\bmapped\\b",
+        "サーチ済"
+      ],
+      "sources": [
+        "heavy_packs",
+        "refpack"
+      ],
+      "example": "OP-13 heavy pack japanese",
+      "negated_example": "OP-13 booster box, packs never weighed"
+    },
+    {
+      "id": "unsearched_claim",
+      "group": "sealed",
+      "weight": 5,
+      "label": "'Unsearched' claim",
+      "reason": "'Unsearched' and 'unweighed' are claims nobody can check from a listing. Soft sign only.",
+      "ask": "Do the packs come from a box you opened yourself? Can you show the box?",
+      "patterns_literal": [
+        "\\bunsearched\\b",
+        "\\bunweighed\\b",
+        "\\bnot (?:been )?(?:searched|weighed)\\b",
+        "未サーチ"
+      ],
+      "sources": [
+        "refpack"
+      ],
+      "example": "OP-11 loose booster unsearched"
+    },
+    {
+      "id": "repack_words",
+      "group": "sealed",
+      "weight": 20,
+      "label": "Repack, mystery or lucky pack",
+      "reason": "A repack or mystery pack holds what the seller chose to put in it. It is a chance product priced by the seller, and this pack of skills does not cover chance products.",
+      "ask": "Is this a factory product from Bandai, or a pack you assembled?",
+      "patterns": [
+        "\\bre[\\s-]?pack(?:ed|s)?\\b",
+        "\\bmystery (?:pack|box|bag|lot)s?\\b",
+        "\\blucky (?:pack|box|bag)s?\\b",
+        "オリパ",
+        "福袋"
+      ],
+      "sources": [
+        "refpack"
+      ],
+      "example": "One Piece mystery pack guaranteed hit",
+      "negated_example": "OP-10 factory booster pack, not a repack"
+    },
+    {
+      "id": "loose_packs",
+      "group": "sealed",
+      "weight": 15,
+      "label": "Loose packs",
+      "reason": "Loose packs come from an opened box. If the hits of that box were already pulled, or the packs were weighed, what is sold is what is left.",
+      "ask": "Which box did these packs come from, and what was already pulled from that box?",
+      "patterns_literal": [
+        "\\bloose (?:booster )?packs?\\b",
+        "\\bloose boosters?\\b",
+        "\\bsingle (?:booster )?packs?\\b",
+        "\\bindividual packs?\\b",
+        "バラパック"
+      ],
+      "sources": [
+        "heavy_packs"
+      ],
+      "basis": "Adverse selection: logic, supported by the reported practice of weighing packs.",
+      "example": "OP-05 loose packs x5 english"
+    },
+    {
+      "id": "no_shrink",
+      "group": "sealed",
+      "weight": 8,
+      "label": "No shrink wrap",
+      "reason": "The text says the box has no shrink wrap. English boxes are sold shrink-wrapped. Japanese ONE PIECE CARD GAME boxes are reported to be distributed without shrink wrap (SNKRDUNK help page, search summary), so for a Japanese box this is not a sign by itself. Soft sign only.",
+      "ask": "Is this the Japanese or the English box? Please send photos of all six sides and of the flaps.",
+      "patterns_literal": [
+        "\\bno shrink(?:[\\s-]?wrap)?\\b",
+        "\\bwithout shrink(?:[\\s-]?wrap)?\\b",
+        "\\bunwrapped\\b",
+        "\\bmissing (?:shrink|wrap|seal)\\b",
+        "\\bno (?:factory )?seal\\b",
+        "シュリンク(?:なし|無し)"
+      ],
+      "sources": [
+        "jp_no_shrink",
+        "refpack"
+      ],
+      "lang_aware": "Not scored when the language is Japanese.",
+      "example": "OP-07 english booster box no shrink wrap"
+    },
+    {
+      "id": "unprotected_payment",
+      "group": "payment",
+      "weight": 35,
+      "label": "Payment without buyer protection",
+      "reason": "Friends-and-family transfers, wires, crypto, gift cards and payments outside the platform leave no claim if the item is a copy or never arrives. A bank transfer is fine only when the platform's own checkout holds the money.",
+      "ask": "Can I pay through the platform's checkout, or with PayPal Goods and Services?",
+      "patterns": [
+        "\\bfriends? (?:and|&|n) family\\b",
+        "\\bf\\s?&\\s?f\\b",
+        "\\bfnf\\b",
+        "\\bpaypal f/?f\\b",
+        "\\bzelle\\b",
+        "\\bvenmo\\b",
+        "\\bcash\\s?app\\b",
+        "\\bwire transfer\\b",
+        "\\bwestern union\\b",
+        "\\bmoneygram\\b",
+        "\\bcrypto(?:currency)?\\b",
+        "\\bbitcoin\\b",
+        "\\busdt\\b",
+        "\\bgift cards?\\b",
+        "\\bbank transfer\\b",
+        "銀行振込",
+        "\\bvirement\\b",
+        "\\btransferencia\\b",
+        "\\bbonifico\\b",
+        "\\b[üu]berweisung\\b"
+      ],
+      "patterns_literal": [
+        "\\boff[\\s-]?(?:ebay|platform|site)\\b",
+        "\\boutside (?:of )?(?:ebay|the platform|vinted|mercari|cardmarket)\\b"
+      ],
+      "input": {
+        "option": "--payment",
+        "values": [
+          "friends-and-family",
+          "bank-transfer",
+          "wire",
+          "crypto",
+          "gift-card",
+          "zelle",
+          "venmo",
+          "cashapp",
+          "unprotected"
+        ]
+      },
+      "sources": [
+        "refpack"
+      ],
+      "basis": "How payment protection works; the reference pack scores it the same way.",
+      "example": "OP05-119 Luffy manga, paypal friends and family only",
+      "negated_example": "OP05-119 Luffy manga, goods and services only, no friends and family"
+    },
+    {
+      "id": "off_platform_contact",
+      "group": "payment",
+      "weight": 15,
+      "label": "Asks to talk outside the platform",
+      "reason": "Moving the conversation to WhatsApp, Telegram or text messages takes the sale out of the platform's records and protection.",
+      "ask": "Can we keep all messages and the payment on the platform?",
+      "patterns_literal": [
+        "\\bwhats\\s?app\\b",
+        "\\btelegram\\b",
+        "\\btext me\\b",
+        "\\bdm me\\b",
+        "\\bmessage me (?:on|at)\\b",
+        "\\bcontact me (?:on|at|via)\\b",
+        "\\bwechat\\b",
+        "\\bline id\\b",
+        "\\bkakao\\b",
+        "\\bemail me\\b"
+      ],
+      "sources": [
+        "refpack"
+      ],
+      "example": "Zoro manga rare cheap, text me on whatsapp"
+    },
+    {
+      "id": "stock_photos",
+      "group": "photos",
+      "weight": 20,
+      "label": "Stock or borrowed photos",
+      "reason": "The photos do not show the item for sale. You cannot check the version, the condition, the cert number or whether the seller holds the card. A retailer guide lists stock photos among seller red flags.",
+      "ask": "Please send a photo of the actual card, front and back, next to a paper with your username and today's date.",
+      "patterns_literal": [
+        "\\bstock (?:photo|image|picture|pic)s?\\b",
+        "\\b(?:photo|image|picture)s? (?:is |are )?for (?:reference|illustration)\\b",
+        "\\breference (?:photo|image|picture)s?\\b",
+        "\\b(?:example|sample) (?:photo|image|picture)s?\\b",
+        "\\bnot (?:the )?actual (?:card|item|photo)\\b",
+        "画像はサンプル",
+        "サンプル画像",
+        "\\bphoto non contractuelle\\b"
+      ],
+      "input": {
+        "option": "--photos",
+        "values": [
+          "stock"
+        ]
+      },
+      "sources": [
+        "retailer_guide",
+        "refpack"
+      ],
+      "example": "OP01-120 Shanks SEC stock photo"
+    },
+    {
+      "id": "no_returns",
+      "group": "returns",
+      "weight": 10,
+      "label": "No returns",
+      "reason": "Without a return policy a wrong version, a copy or a damaged card is harder to send back. Many private sales have no returns (most Mercari listings, per a retailer guide), so this is a soft sign; it matters more with other signs. Platform protection for 'not as described' can still apply: check it.",
+      "ask": "If the card is not as described, will you take it back? Under which platform policy?",
+      "patterns_literal": [
+        "\\bno returns?\\b",
+        "\\bno refunds?\\b",
+        "\\bsold as[\\s-]is\\b",
+        "\\bas[\\s-]is\\b",
+        "\\ball sales (?:are )?final\\b",
+        "\\bfinal sale\\b",
+        "\\bncnr\\b",
+        "ノークレーム",
+        "ノーリターン",
+        "返品不可",
+        "\\bpas de retour\\b",
+        "\\bsin devoluci[oó]n(?:es)?\\b",
+        "\\bnessun reso\\b",
+        "\\bkeine r[üu]cknahme\\b"
+      ],
+      "input": {
+        "option": "--returns",
+        "values": [
+          "no"
+        ]
+      },
+      "sources": [
+        "retailer_guide"
+      ],
+      "example": "Nami alt art OP01-016 no returns"
+    }
+  ],
+  "input_flags": [
+    {
+      "id": "price_under_market",
+      "group": "price",
+      "label": "Price far under the market price",
+      "reason": "A price far under the market is the first sign listed by the retailer guides read, and the Osaka seller arrested in January 2025 with about 1,500 fake cards priced under market. Before reading this as a sign, check that the market price is for the same version, language and condition: a base card priced against a parallel gives the same gap.",
+      "ask": "Why is the price this far under the market? Which exact version is it?",
+      "tiers": [
+        {
+          "below": "0.30",
+          "weight": 45
+        },
+        {
+          "below": "0.50",
+          "weight": 35
+        },
+        {
+          "below": "0.70",
+          "weight": 20
+        },
+        {
+          "below": "0.85",
+          "weight": 8
+        }
+      ],
+      "compare": "listing price divided by the market price the user gave, same currency",
+      "sources": [
+        "retailer_guide",
+        "cherry",
+        "psa_report",
+        "osaka_case",
+        "refpack"
+      ]
+    },
+    {
+      "id": "seller_feedback_low",
+      "group": "seller",
+      "label": "Seller with little feedback",
+      "reason": "A seller with few ratings has little to lose. A retailer guide advises eBay sellers with 99% or more positive feedback and 100 or more sales.",
+      "ask": "Do you have other sales of cards I can look at?",
+      "tiers": [
+        {
+          "at_most": 0,
+          "weight": 20
+        },
+        {
+          "below": 10,
+          "weight": 15
+        },
+        {
+          "below": 50,
+          "weight": 6
+        }
+      ],
+      "sources": [
+        "retailer_guide",
+        "cherry",
+        "refpack"
+      ]
+    },
+    {
+      "id": "seller_account_new",
+      "group": "seller",
+      "label": "New seller account",
+      "reason": "A new account has no history to check, and accounts opened to run one scam are new by nature.",
+      "ask": "",
+      "tiers": [
+        {
+          "below": 30,
+          "weight": 15
+        },
+        {
+          "below": 90,
+          "weight": 8
+        }
+      ],
+      "sources": [
+        "refpack"
+      ],
+      "basis": "Thresholds taken from the reference pack; not measured on One Piece sales."
+    },
+    {
+      "id": "seller_positive_low",
+      "group": "seller",
+      "label": "Low positive-feedback rate",
+      "reason": "A retailer guide advises 99% or more positive feedback on eBay. Read the negative comments: look for 'fake', 'not as described', 'never arrived'.",
+      "ask": "",
+      "tiers": [
+        {
+          "below": "95",
+          "weight": 15
+        },
+        {
+          "below": "98",
+          "weight": 8
+        }
+      ],
+      "sources": [
+        "retailer_guide",
+        "refpack"
+      ]
+    },
+    {
+      "id": "high_value_new_seller",
+      "group": "seller",
+      "weight": 10,
+      "label": "Expensive item from an unproven seller",
+      "reason": "A high price with a seller who has under 10 ratings or an account under 30 days old: the loss is large if it goes wrong, and the seller has no record.",
+      "ask": "Would you sell through a service that checks the card first (for example the platform's own verification), or meet in person at a card shop?",
+      "thresholds": {
+        "USD": "250",
+        "EUR": "250",
+        "GBP": "200",
+        "CAD": "350",
+        "AUD": "400",
+        "CHF": "250",
+        "JPY": "40000"
+      },
+      "sources": [
+        "refpack"
+      ],
+      "basis": "Threshold of 250 USD from the reference pack; other currencies are round figures set by hand on 2026-12-21, not converted at a dated rate."
+    },
+    {
+      "id": "no_photos",
+      "group": "photos",
+      "weight": 25,
+      "label": "No photos",
+      "reason": "With no photo there is nothing to check: version, condition, cert number, or whether the seller holds the item.",
+      "ask": "Please send a photo of the actual item, front and back, next to a paper with your username and today's date.",
+      "input": {
+        "option": "--photos",
+        "values": [
+          "none"
+        ]
+      },
+      "sources": [
+        "retailer_guide"
+      ],
+      "basis": "Stronger form of the stock-photo sign."
+    },
+    {
+      "id": "ships_from_soft",
+      "group": "origin",
+      "weight": 10,
+      "label": "Ships from a place where copies are reported to be sold",
+      "reason": "Custom PSA labels and cases 'for any card' are reported as sold on a marketplace that ships from China (Dexerto, search summary). Many honest sellers ship from there and official Simplified Chinese cards are sold there, so this is a soft sign. It also means a cross-border return: slower, and postage is on you.",
+      "ask": "Which language version is this, and which official product is it from?",
+      "countries": [
+        "CN",
+        "HK"
+      ],
+      "exempt_langs": [
+        "CN",
+        "ZH",
+        "SC",
+        "TC"
+      ],
+      "sources": [
+        "label_reuse",
+        "refpack"
+      ]
+    },
+    {
+      "id": "slab_no_cert",
+      "group": "slab",
+      "weight": 8,
+      "label": "Graded card, no cert number given",
+      "reason": "The listing is for a graded card and no cert number was given. Without the number the slab cannot be checked against the grader's record. A fake PSA slab of a 'Gold Luffy' card sold for 18,500 USD (reported 2026-09-14): its cert number returned no record.",
+      "ask": "What is the cert number? Please send a clear photo of the whole label, front and back of the slab.",
+      "sources": [
+        "vault_case",
+        "refpack"
+      ]
+    },
+    {
+      "id": "code_out_of_range",
+      "group": "card",
+      "weight": 30,
+      "label": "Card code outside the range the index knows",
+      "reason": "The code in the title has a set prefix the index knows, and a number outside the numbers listed for that prefix. A misread digit is the usual cause. A code no source lists is a risk sign. The index holds Japanese-version modern cards; absence is not proof.",
+      "ask": "Please send a close photo of the bottom of the card where the code is printed.",
+      "sources": [
+        "refpack"
+      ],
+      "basis": "Check against the Bountypedia card index."
+    },
+    {
+      "id": "code_name_mismatch",
+      "group": "card",
+      "weight": 20,
+      "label": "Character in the title does not fit the code",
+      "reason": "The index gives another character for this code than the one named in the title. It can be a typing mistake by the seller, or a card that is not what the code says.",
+      "ask": "The code and the character do not fit in my records. Can you photograph the bottom of the card with the code?",
+      "sources": [
+        "refpack"
+      ],
+      "basis": "Check against the Bountypedia card index. Only for Character and Leader cards, with a short list of character names."
+    },
+    {
+      "id": "version_claim_mismatch",
+      "group": "card",
+      "weight": 15,
+      "label": "Rarity or version in the title does not fit the code",
+      "reason": "The title claims a rarity or a version (for example SEC, SP, parallel) that the index does not list for this code. The index holds Japanese-version cards: an English-only version can be missing. Unknown, not proof of a fake.",
+      "ask": "Which exact version is this (rarity mark, parallel or not, product it came from)?",
+      "sources": [],
+      "basis": "Check against the Bountypedia card index."
+    }
+  ],
+  "observed_flags": [
+    {
+      "id": "slab_cert_hidden",
+      "key": "cert-hidden",
+      "group": "slab",
+      "weight": 25,
+      "label": "Cert number hidden in the photos",
+      "reason": "The cert number is covered, blurred or cropped in the photos. Some sellers hide it so the number is not copied; it also blocks the one check that would have flagged the 18,500 USD fake slab. Ask for it in the platform's chat.",
+      "ask": "Please send the cert number in a message so I can check it on the grader's site before paying.",
+      "sources": [
+        "vault_case"
+      ]
+    },
+    {
+      "id": "slab_cert_no_record",
+      "key": "cert-no-record",
+      "group": "slab",
+      "weight": 45,
+      "label": "Cert number returns no record",
+      "reason": "The grader's lookup has no record for this cert number. Retype it from the label first (a wrong digit and database lag are possible, per a vendor guide). If it still returns nothing, this is what happened in the 18,500 USD fake-slab case: cert 118457608 had no record at PSA.",
+      "ask": "The grader's site has no record for this cert number. Can you send a photo of the label where the number is readable?",
+      "sources": [
+        "vault_case",
+        "cert_guide"
+      ]
+    },
+    {
+      "id": "slab_cert_mismatch",
+      "key": "cert-mismatch",
+      "group": "slab",
+      "weight": 50,
+      "label": "Cert record does not match the item",
+      "reason": "The grader's record for this cert shows another card, another grade, or scans of a different copy. Fake labels are reported to reuse the active cert number of a real graded card (Dexerto, search summary), so a record that exists is not enough: it has to match the item.",
+      "ask": "The grader's record for this cert shows a different item. Please explain.",
+      "sources": [
+        "label_reuse",
+        "cert_guide"
+      ]
+    },
+    {
+      "id": "slab_label_off",
+      "key": "label-off",
+      "group": "slab",
+      "weight": 25,
+      "label": "Label does not look like the grader's label",
+      "reason": "Font, spacing, hologram or layout differ from the grader's label of that period, or the card does not sit level in the holder. A vendor guide lists label generation (font, spacing, hologram) and label seating among the points to compare.",
+      "ask": "Please send straight-on photos of the label, front and back, in good light.",
+      "sources": [
+        "cert_guide"
+      ]
+    },
+    {
+      "id": "photo_mismatch",
+      "key": "photo-mismatch",
+      "group": "photos",
+      "weight": 30,
+      "label": "Photos show another card or version than the title",
+      "reason": "The photos and the title disagree (another version, another language, another card). Whatever the cause, you do not know what will be sent.",
+      "ask": "The photos and the title do not show the same card. Which one will you send?",
+      "sources": [],
+      "basis": "Logic: the offer is not defined."
+    },
+    {
+      "id": "box_flaps_off",
+      "key": "box-flaps-off",
+      "group": "sealed",
+      "weight": 15,
+      "label": "Box flaps or glue look reworked",
+      "reason": "Flaps that do not sit flush, or glue off its original line, are given as reseal signs for Pokemon boxes by a retailer guide (search summary). Not confirmed for ONE PIECE CARD GAME boxes. Soft sign.",
+      "ask": "Please send close photos of the top and bottom flaps of the box.",
+      "sources": [
+        "glue_flaps"
+      ]
+    },
+    {
+      "id": "box_contents_loose",
+      "key": "box-contents-loose",
+      "group": "sealed",
+      "weight": 15,
+      "label": "Contents move inside the box",
+      "reason": "A box whose contents move more than a full box can mean packs were removed (search summary of reseal guides for Pokemon boxes). Not confirmed for ONE PIECE CARD GAME boxes. Soft sign.",
+      "ask": "How many packs are in the box? Was it ever opened?",
+      "sources": [
+        "glue_flaps"
+      ]
+    }
+  ],
+  "name_check": {
+    "note": "Short list of character names used only to spot a title that names another character than the code. Tokens are matched as whole words, lower case. Aliases map a nickname to the token used in card names.",
+    "names": [
+      "luffy",
+      "zoro",
+      "nami",
+      "sanji",
+      "usopp",
+      "chopper",
+      "robin",
+      "franky",
+      "brook",
+      "jinbe",
+      "shanks",
+      "mihawk",
+      "sabo",
+      "yamato",
+      "kaido",
+      "hancock",
+      "doflamingo",
+      "crocodile",
+      "newgate",
+      "teach",
+      "katakuri",
+      "rayleigh",
+      "roger",
+      "vivi",
+      "carrot",
+      "perona",
+      "reiju",
+      "koby",
+      "garp",
+      "sengoku",
+      "sakazuki",
+      "kuzan",
+      "borsalino",
+      "buggy",
+      "enel",
+      "lucci",
+      "marco",
+      "oden",
+      "bonney",
+      "vegapunk",
+      "rebecca",
+      "shirahoshi",
+      "tashigi",
+      "bartolomeo",
+      "cavendish",
+      "law",
+      "kid",
+      "uta"
+    ],
+    "aliases": {
+      "whitebeard": "newgate",
+      "blackbeard": "teach",
+      "akainu": "sakazuki",
+      "aokiji": "kuzan",
+      "kizaru": "borsalino",
+      "kidd": "kid",
+      "doffy": "doflamingo",
+      "zorro": "zoro",
+      "ruffy": "luffy",
+      "eneru": "enel",
+      "jinbei": "jinbe",
+      "jimbei": "jinbe"
+    }
+  },
+  "card_notes": [
+    {
+      "code": "OP05-119",
+      "version": "Secret Rare alternate art parallel (the 'manga' Luffy)",
+      "kind": "counterfeit alert",
+      "reported_by": "CGC",
+      "source": "cgc_alert",
+      "date": "2024-08-08",
+      "points": [
+        "The texture on the art of the fake was more uniform than on the genuine card.",
+        "Art detail was less defined on the fake, most visibly in Luffy's portrait and the background sketches.",
+        "The text on the fake was larger and bolder.",
+        "The copyright text in the bottom right corner was less sharp on the fake.",
+        "The genuine card has a small, nearly transparent 'One Piece Card Game' stamp in the bottom left corner near the colour symbol. On the fake the stamp was printed harshly and was not transparent.",
+        "The back of the fake was duller and more purple. The genuine back is described as a strong blue."
+      ],
+      "limits": "CGC describes the copies it saw in 2024. Newer copies can differ. The article does not state the language of the card examined."
+    },
+    {
+      "code": "OP05-119",
+      "version": "Manga alternate art",
+      "kind": "most counterfeited",
+      "reported_by": "PSA's 2025 fraud report, as read by Samurai Sword Tokyo (page 16 of the report)",
+      "source": "psa_report",
+      "date": "2026-09-30",
+      "points": [
+        "Named as the most counterfeited Luffy card submitted to PSA: '2023 ONE PIECE OP05 #119 Manga Alt Art'.",
+        "The same card is listed as the most altered Luffy card (page 28). An altered card is a genuine card that was trimmed, recoloured or pressed.",
+        "The report prints no counts for One Piece."
+      ],
+      "limits": "Second-hand: a retailer's reading of the PSA report. The PSA report itself was not read."
+    },
+    {
+      "code": "OP06-118",
+      "version": "Manga alternate art (Roronoa Zoro)",
+      "kind": "most counterfeited",
+      "reported_by": "PSA's 2025 fraud report, as read by Samurai Sword Tokyo (page 16 of the report)",
+      "source": "psa_report",
+      "date": "2026-09-30",
+      "points": [
+        "Named as the most counterfeited Zoro card submitted to PSA: '2024 ONE PIECE OP06 #118 Manga Alt Art'.",
+        "Also listed as the most altered Zoro card (page 28)."
+      ],
+      "limits": "Second-hand: a retailer's reading of the PSA report. No card-specific tells are given for this card."
+    },
+    {
+      "code": "OP11-118",
+      "version": "'3rd Anniversary Gold Luffy' sold as a PSA slab (the article gives the code OP11-119)",
+      "kind": "fake slab case",
+      "reported_by": "Resell Calendar, from a buyer's post and PSA's statement",
+      "source": "vault_case",
+      "date": "2026-09-14",
+      "code_unconfirmed": true,
+      "points": [
+        "A slab listed on eBay under PSA's Vault account sold for 18,500 USD after 38 bids on July 24 (article dated 2026-09-14).",
+        "PSA confirmed that the holder, the label and the card were counterfeit, called the card an unauthorized reprint, and said it never graded the item.",
+        "Cert 118457608 on the label returned no record in PSA's public lookup.",
+        "Reading: run the cert number before bidding, even when the listing carries a grader's or a vault's name."
+      ],
+      "limits": "One case. The article names the card 'OP11-119 3rd Anniversary Gold Luffy'. In the Bountypedia index OP11-119 is Koby and the OP-11 Luffy is OP11-118, so the code in the article is not confirmed and the note is shown under both codes. The article says PSA had not explained how the item was listed as vaulted."
+    },
+    {
+      "code": "OP11-119",
+      "version": "'3rd Anniversary Gold Luffy' sold as a PSA slab (the article gives this code)",
+      "kind": "fake slab case",
+      "reported_by": "Resell Calendar, from a buyer's post and PSA's statement",
+      "source": "vault_case",
+      "date": "2026-09-14",
+      "code_unconfirmed": true,
+      "points": [
+        "A slab listed on eBay under PSA's Vault account sold for 18,500 USD after 38 bids on July 24 (article dated 2026-09-14).",
+        "PSA confirmed that the holder, the label and the card were counterfeit, called the card an unauthorized reprint, and said it never graded the item.",
+        "Cert 118457608 on the label returned no record in PSA's public lookup.",
+        "Reading: run the cert number before bidding, even when the listing carries a grader's or a vault's name."
+      ],
+      "limits": "One case. The article names the card 'OP11-119 3rd Anniversary Gold Luffy'. In the Bountypedia index OP11-119 is Koby and the OP-11 Luffy is OP11-118, so the code in the article is not confirmed and the note is shown under both codes. The article says PSA had not explained how the item was listed as vaulted."
+    }
+  ],
+  "cases": [
+    {
+      "what": "Fake PSA slab sold for 18,500 USD",
+      "reported_by": "Resell Calendar",
+      "source": "vault_case",
+      "date": "2026-09-14",
+      "facts": [
+        "A slab listed on eBay under PSA's Vault account sold for 18,500 USD after 38 bids on July 24 (article dated 2026-09-14).",
+        "PSA confirmed that the holder, the label and the card were counterfeit, called the card an unauthorized reprint, and said it never graded the item.",
+        "Cert 118457608 on the label returned no record in PSA's public lookup.",
+        "Reading: run the cert number before bidding, even when the listing carries a grader's or a vault's name."
+      ],
+      "limits": "One case. The article names the card 'OP11-119 3rd Anniversary Gold Luffy'. In the Bountypedia index OP11-119 is Koby and the OP-11 Luffy is OP11-118, so the code in the article is not confirmed and the note is shown under both codes. The article says PSA had not explained how the item was listed as vaulted."
+    },
+    {
+      "what": "Seller arrested in Osaka with about 1,500 fake cards",
+      "reported_by": "MeinMMO",
+      "source": "osaka_case",
+      "date": "2025-01-23",
+      "facts": [
+        "Arrest reported in January 2025; estimated profit 8.68 million yen.",
+        "The listings said 'not sold in stores' and were priced under market."
+      ],
+      "limits": "One case, read through a press article."
+    }
+  ],
+  "baseline_questions": {
+    "single": [
+      "Which exact version is this: rarity mark, parallel or not, language, and the product it came from?",
+      "Please send photos of the front and the back out of the sleeve, in daylight, next to a paper with your username and today's date.",
+      "Please send a close photo of the bottom of the card: code, rarity mark and copyright line."
+    ],
+    "slab": [
+      "What is the cert number? Please send a clear photo of the whole label, front and back of the slab.",
+      "Please send a photo of the slab at an angle, so the case edges and the label hologram are visible."
+    ],
+    "sealed": [
+      "Please send photos of all six sides of the box and close photos of the flaps or of the wrap seams.",
+      "Where did you buy it, and do you have the receipt or the order confirmation?",
+      "Is this the Japanese or the English product?"
+    ]
+  },
+  "sources": {
+    "refpack": {
+      "title": "card-skill by Jakeschincariol, card-fake/fakecheck.py (MIT licence): additive risk score, weights, bands, negation handling",
+      "url": "https://github.com/Jakeschincariol/card-skill",
+      "published": "2026-12",
+      "read": "code read on 2026-12-21",
+      "kind": "open-source reference pack (Pokemon cards)"
+    },
+    "retailer_guide": {
+      "title": "How to buy One Piece cards from Japan (2026), Samurai Sword Tokyo",
+      "url": "https://www.samuraiswordtokyo.com/blog/how-to-buy-one-piece-cards-from-japan-2026",
+      "published": "2026-03-06, updated 2026-08",
+      "read": "read on 2026-12-21",
+      "kind": "retailer guide (a seller: weigh accordingly)"
+    },
+    "cherry": {
+      "title": "How To Spot Fake One Piece Cards, Cherry Collectables",
+      "url": "https://www.cherrycollectables.com.au/blogs/cherry/how-to-spot-fake-one-piece-cards",
+      "published": "2025-11-19",
+      "read": "read on 2026-12-21",
+      "kind": "retailer guide"
+    },
+    "cgc_alert": {
+      "title": "Counterfeit Card Alert: Monkey D. Luffy Alternate Art Manga Rare, CGC",
+      "url": "https://www.cgcgrading.com/news/articles/counterfeit-card-alert-monkey-d-luffy-alternate-art-manga-rare-2qakR3R3XEyNTo6PynNXRm/",
+      "published": "2024-08-08",
+      "read": "read on 2026-12-21 (the older address cgccards.com/news/article/13180/ redirects here)",
+      "kind": "grading company alert"
+    },
+    "psa_report": {
+      "title": "Fake Pokemon Cards 2026: What PSA's 2025 Fraud Report Confirms, Samurai Sword Tokyo",
+      "url": "https://samuraiswordtokyo.com/blogs/news/psa-2025-fraud-report-fake-pokemon-cards",
+      "published": "2026-09-30",
+      "read": "read on 2026-12-21. Second-hand: a retailer's reading of PSA's report, with page numbers; the PSA report itself was not read",
+      "kind": "retailer article quoting a grading company report"
+    },
+    "vault_case": {
+      "title": "Fake One Piece card sold through the PSA Vault account: reseller details, Resell Calendar",
+      "url": "https://resellcalendar.com/news/news/psa-vault-fake-one-piece-card-reseller-details/",
+      "published": "2026-09-14",
+      "read": "read on 2026-12-21",
+      "kind": "trade press, origin is a buyer's post"
+    },
+    "label_reuse": {
+      "title": "Pokemon collectors fear fake PSA slabs after AliExpress sells custom labels and cases for any card, Dexerto",
+      "url": "https://www.dexerto.com/pokemon/pokemon-collectors-fear-fake-psa-slabs-after-aliexpress-sells-custom-labels-and-cases-for-any-card-3427092/",
+      "published": "not recorded",
+      "read": "search summary only, page not read",
+      "kind": "press"
+    },
+    "osaka_case": {
+      "title": "A fraudster wins a fortune with One Piece cards, but a mistake led to his arrest, MeinMMO",
+      "url": "https://mein-mmo.de/en/a-fraudster-wins-a-fortune-with-one-piece-cards-but-a-mistake-led-to-his-arrest,1219770",
+      "published": "2025-01-23",
+      "read": "read on 2026-12-21",
+      "kind": "press"
+    },
+    "bandai_warning": {
+      "title": "[Important] Beware of Fraudulent ONE PIECE CARD GAME-related Products, Bandai",
+      "url": "https://en.onepiece-cardgame.com/topics/009.php",
+      "published": "2024-07-19",
+      "read": "read on 2026-12-21",
+      "kind": "publisher notice"
+    },
+    "bandai_ip": {
+      "title": "Regulations Regarding the Protection of Intellectual Property Associated with ONE PIECE Card Game, Bandai",
+      "url": "https://en.onepiece-cardgame.com/news/02_382.html",
+      "published": "2026-07-10",
+      "read": "read on 2026-12-21",
+      "kind": "publisher notice"
+    },
+    "heavy_packs": {
+      "title": "OP-17 JP vs EN price gap check, Shonen TCG (reports 'heavy pack' listings on Yahoo Auctions Japan)",
+      "url": "https://www.shonentcg.com/blog/op-17-jp-vs-en-price-gap-check",
+      "published": "2026-08-24",
+      "read": "read on 2026-12-21",
+      "kind": "blog"
+    },
+    "bestbuy_review": {
+      "title": "Buyer review of a Japanese OP-09 booster box reported as opened and resealed, Best Buy marketplace",
+      "url": "https://www.bestbuy.com/product/bandai-japanese-op-09-booster-box-one-piece-tcg-four-emperors/CXFK3CWQXW/sku/12209163/reviews",
+      "published": "not recorded",
+      "read": "search summary only, page not read",
+      "kind": "one buyer review"
+    },
+    "reshrink": {
+      "title": "Re-shrink-wrapped Pokemon TCG boxes are now a thing in Japan, Automaton",
+      "url": "https://automaton-media.com/en/?p=53629",
+      "published": "not recorded",
+      "read": "search result only on 2026-12-21, page not read. About Pokemon boxes",
+      "kind": "press"
+    },
+    "jp_no_shrink": {
+      "title": "SNKRDUNK Help Center, Trading Cards Quality Guideline (One Piece Card boxes are distributed without shrink wrap)",
+      "url": "https://docs.channel.io/snkrdunk-faqs/en/articles/Trading-Cards-Quality-Guideline-34b79539",
+      "published": "not recorded",
+      "read": "search summary only on 2026-12-21; the page returned 404 when opened",
+      "kind": "marketplace help page"
+    },
+    "glue_flaps": {
+      "title": "How to tell if a Pokemon booster box has been resealed, Delightful TCG",
+      "url": "https://delightfultcg.com/blogs/articles/how-to-tell-if-a-pokemon-booster-box-has-been-resealed",
+      "published": "not recorded",
+      "read": "search summary only on 2026-12-21, page not read. About Pokemon boxes, not confirmed for One Piece",
+      "kind": "retailer guide"
+    },
+    "cert_guide": {
+      "title": "Verify a graded card: cert lookup for all companies (2026), PreGradeCards",
+      "url": "https://pregradecards.com/blog/verify-graded-card-cert-lookup-all-companies-2026",
+      "published": "2026-10-21",
+      "read": "read on 2026-12-21",
+      "kind": "vendor guide (sells grading pre-screens: weigh accordingly)"
+    }
+  }
+}

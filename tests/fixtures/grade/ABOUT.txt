@@ -1,0 +1,39 @@
+Fixtures for tests/test_grade.py (bounty-grade, scripts/grade.py)
+=================================================================
+
+grade.py makes no network request, so there is no recorded HTTP response here.
+The fixtures are frozen copies of the tool's own reference tables, so that the
+tests keep passing after someone edits a price in skills/bounty-grade/references/.
+
+graders.json
+  Copy of skills/bounty-grade/references/graders.json as written on 2026-12-21.
+  Where the figures came from, all read on 2026-12-21:
+  - PSA rows: Rotowire article https://www.rotowire.com/article/psa-grading-cost-150804
+    (third-party; price data from PSA's page as of 2026-12-10, article updated
+    2026-12-16). PSA's own pages return HTTP 403 to a scripted read.
+  - CGC rows: CGC's own fee page
+    https://www.cgccards.com/submit/services-fees/cgc-grading/ (primary).
+  - BGS rows: third-party guides (cardgrade.io, thepricer.org). beckett.com
+    returns HTTP 403 to a scripted read.
+  - TAG rows: TAG help page dated 2026-10-21,
+    https://help.taggrading.com/en/articles/10692075-what-happened-to-standard-and-priority-grading
+    (primary for Standard to Premier; Value and Base prices are third-party).
+  - ARS row: https://price-base.com/useful/?p=318812 (third-party).
+  - Starting point: section 3 of research/E-graded-jp-data.md (2026-12-21).
+
+centering.json
+  Copy of skills/bounty-grade/references/centering.json as written on 2026-12-21.
+  - PSA: two third-party pages that report psacard.com/gradingstandards
+    (blakecrosley.com 2026-10-05, cardcenteringcalculator.com 2026-08-22).
+  - CGC: https://www.cgccards.com/card-grading/grading-scale/ read on 2026-12-21.
+  - BGS and TAG: blakecrosley.com 2026-10-05 (BGS quoted from an archived copy
+    of beckett.com/grading/scale dated 2026-05-03).
+  - PSA 10 to 5 and CGC 10/9/8/7 are adapted from Jakeschincariol/card-skill, MIT.
+
+cards-index.json
+  11 rows cut on 2026-12-21 from skills/bounty/data/cards-index.json (Bountypedia card index,
+  generated 2026-12-21): the 10 versions of OP05-119 and the vintage promo C-A2,
+  with their sets and lines. Real rows, nothing invented.
+
+All numbers asserted in the tests were computed by hand (the arithmetic is
+written next to each assertion).

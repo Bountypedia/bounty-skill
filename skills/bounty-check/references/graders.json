@@ -1,0 +1,200 @@
+{
+  "name": "bounty-check grader verification pages",
+  "checked": "2026-12-21",
+  "note": "Where a user can check a cert number in a browser. The tool builds the address and prints the checklist. It never opens these pages. On 2026-12-21 the CGC, Beckett and SGC pages answered 403 to an automated read, and the PSA cert page shows a browser check to scripts: they open in a normal browser. Type the grader's address yourself: do not use a link or a QR code supplied by the seller.",
+  "graders": {
+    "psa": {
+      "name": "PSA",
+      "aliases": [
+        "psa"
+      ],
+      "url_template": "https://www.psacard.com/cert/{cert}",
+      "lookup_page": "https://www.psacard.com/certverification",
+      "deep_link_status": "Address pattern psacard.com/cert/<number> recorded on 2026-12-21: public page, opens in a normal browser, blocked to scripts. The lookup page psacard.com/certverification is the one named by a vendor guide (2026-10-21); it was not opened.",
+      "cert_pattern": "^[0-9]{6,10}$",
+      "cert_usual": "7 to 9 digits (a vendor guide says 7 to 8; the label in the 2026 fake-slab case carried a 9-digit number)",
+      "record_shows": "Card description, grade and qualifiers, and front and back scans for most modern certs (vendor guide, 2026-10-21). Population counts sat behind a sign-in when checked on 2026-12-21.",
+      "extra": [
+        "PSA also checks cert numbers in its own phone app (PSA's 2025 report, as read by a retailer article)."
+      ],
+      "sources": [
+        "cert_guide",
+        "psa_report",
+        "vault_case"
+      ]
+    },
+    "bgs": {
+      "name": "Beckett (BGS, BVG, BCCG)",
+      "aliases": [
+        "bgs",
+        "beckett",
+        "bvg",
+        "bccg"
+      ],
+      "url_template": null,
+      "lookup_page": "https://www.beckett.com/grading/card-lookup",
+      "deep_link_status": "No address pattern verified. Open the lookup page, choose BGS, BVG or BCCG to match the line printed on the holder, and type the serial number.",
+      "cert_pattern": "^[0-9]{6,10}$",
+      "cert_usual": "up to 10 digits; a label that reads 0015010357 shows as 15010357 in the record (cardgrade.io guide, updated 2026-11-28)",
+      "record_shows": "Card, grade and the four subgrades (centering, corners, edges, surface).",
+      "extra": [
+        "The lookup was reported offline around 2026-10-01 and back on 2026-10-15. If it is down, wait: do not accept a screenshot from the seller in its place."
+      ],
+      "sources": [
+        "cert_guide"
+      ],
+      "extra_source": {
+        "title": "How to Verify a Beckett BGS Card Before You Buy, cardgrade.io",
+        "url": "https://cardgrade.io/blog/verify-beckett-bgs-card-cert-number-label",
+        "published": "2026-07-14, updated 2026-11-28",
+        "read": "read on 2026-12-21"
+      }
+    },
+    "cgc": {
+      "name": "CGC Cards",
+      "aliases": [
+        "cgc",
+        "csg"
+      ],
+      "url_template": null,
+      "lookup_page": "https://www.cgccards.com/certlookup/",
+      "deep_link_status": "No address pattern verified (the page answered 403 to an automated read on 2026-12-21). Open the lookup page and type the number.",
+      "cert_pattern": "^[0-9]{6,12}$",
+      "cert_usual": "digits; length not confirmed",
+      "record_shows": "Card description, grade, card images for most modern certs and grader notes (vendor guide). Check that the record is a trading card and not a comic with the same number.",
+      "extra": [],
+      "sources": [
+        "cert_guide"
+      ]
+    },
+    "sgc": {
+      "name": "SGC",
+      "aliases": [
+        "sgc"
+      ],
+      "url_template": null,
+      "lookup_page": "https://www.gosgc.com/",
+      "deep_link_status": "Exact page not verified (gosgc.com answered 403 to an automated read on 2026-12-21). Open gosgc.com and use its cert verification.",
+      "cert_pattern": "^[0-9]{5,10}$",
+      "cert_usual": "digits; length not confirmed",
+      "record_shows": "Card description and grade (vendor guide).",
+      "extra": [],
+      "sources": [
+        "cert_guide"
+      ]
+    },
+    "tag": {
+      "name": "TAG Grading",
+      "aliases": [
+        "tag"
+      ],
+      "url_template": null,
+      "lookup_page": "https://taggrading.com/",
+      "deep_link_status": "Exact page not verified. Open taggrading.com and use its cert lookup.",
+      "cert_pattern": "^[A-Za-z0-9]{5,14}$",
+      "cert_usual": "format not confirmed",
+      "record_shows": "Grade plus a full digital grading report with defect findings and centering measurements. A bare grade with no report is a risk sign (vendor guide).",
+      "extra": [],
+      "sources": [
+        "cert_guide"
+      ]
+    },
+    "ace": {
+      "name": "ACE Grading (UK)",
+      "aliases": [
+        "ace"
+      ],
+      "url_template": null,
+      "lookup_page": "https://acegrading.com/",
+      "deep_link_status": "Exact page not verified. Open acegrading.com and use its cert lookup.",
+      "cert_pattern": "^[A-Za-z0-9]{5,14}$",
+      "cert_usual": "format not confirmed",
+      "record_shows": "Four subgrades and centering measurements (vendor guide).",
+      "extra": [],
+      "sources": [
+        "cert_guide"
+      ]
+    }
+  },
+  "unknown_grader": "No lookup page is recorded for this grader. Find the cert check on the grader's own site, typed by you. If a grader has no public lookup, the slab cannot be verified: price the card as raw (a vendor guide puts it as 'no public lookup means no verification').",
+  "must_match": [
+    {
+      "what": "Cert number",
+      "how": "Digit for digit, read from the label in the seller's photos, not from the listing text. A label number that differs from the number in the text is a risk sign."
+    },
+    {
+      "what": "Card",
+      "how": "Name, card code, set, year, language and variety. The variety is the version: parallel, alternate art, manga, SP, reprint, promo stamp. A record for the base card on a slab that holds a parallel is a mismatch."
+    },
+    {
+      "what": "Grade",
+      "how": "The same grade and qualifiers. For Beckett, the same four subgrades."
+    },
+    {
+      "what": "Label style",
+      "how": "Font, spacing, hologram and layout of the grader's label for that period; the label sits level and the card sits centred in the holder."
+    },
+    {
+      "what": "Images",
+      "how": "If the record shows the grader's own scans, compare centering, print marks and foil pattern with the seller's photos: it must be the same physical card."
+    },
+    {
+      "what": "Population count, if the page shows it",
+      "how": "Write it down with the date. It does not prove anything about this slab; bounty-grade uses it for value."
+    }
+  ],
+  "outcomes": [
+    {
+      "result": "No record",
+      "meaning": "Retype the number from the label. Wrong digit and database lag are possible. If it still returns nothing, treat it as a strong risk sign: the fake 'Gold Luffy' slab sold for 18,500 USD and reported in September 2026 carried cert 118457608, which returned no record at PSA.",
+      "sources": [
+        "vault_case",
+        "cert_guide"
+      ]
+    },
+    {
+      "result": "Record exists, item differs",
+      "meaning": "Strong risk sign. Fake labels are reported to reuse the active cert number of a real graded card.",
+      "sources": [
+        "label_reuse"
+      ]
+    },
+    {
+      "result": "Record exists and everything matches",
+      "meaning": "No risk signs found in the cert check. A matching record does not prove that the holder in the photos is the one the grader sealed. Check the slab in hand and keep the return window open.",
+      "sources": [
+        "cert_guide"
+      ]
+    }
+  ],
+  "sources": {
+    "cert_guide": {
+      "title": "Verify a graded card: cert lookup for all companies (2026), PreGradeCards",
+      "url": "https://pregradecards.com/blog/verify-graded-card-cert-lookup-all-companies-2026",
+      "published": "2026-10-21",
+      "read": "read on 2026-12-21",
+      "kind": "vendor guide (sells grading pre-screens: weigh accordingly)"
+    },
+    "psa_report": {
+      "title": "Fake Pokemon Cards 2026: What PSA's 2025 Fraud Report Confirms, Samurai Sword Tokyo",
+      "url": "https://samuraiswordtokyo.com/blogs/news/psa-2025-fraud-report-fake-pokemon-cards",
+      "published": "2026-09-30",
+      "read": "read on 2026-12-21. Second-hand: a retailer's reading of PSA's report, with page numbers; the PSA report itself was not read",
+      "kind": "retailer article quoting a grading company report"
+    },
+    "vault_case": {
+      "title": "Fake One Piece card sold through the PSA Vault account: reseller details, Resell Calendar",
+      "url": "https://resellcalendar.com/news/news/psa-vault-fake-one-piece-card-reseller-details/",
+      "published": "2026-09-14",
+      "read": "read on 2026-12-21",
+      "kind": "trade press, origin is a buyer's post"
+    },
+    "label_reuse": {
+      "title": "Pokemon collectors fear fake PSA slabs after AliExpress sells custom labels and cases for any card, Dexerto",
+      "url": "https://www.dexerto.com/pokemon/pokemon-collectors-fear-fake-psa-slabs-after-aliexpress-sells-custom-labels-and-cases-for-any-card-3427092/",
+      "published": "not recorded",
+      "read": "search summary only, page not read",
+      "kind": "press"
+    }
+  }
+}

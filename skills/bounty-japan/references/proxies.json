@@ -1,0 +1,622 @@
+{
+  "name": "bounty-japan landed-cost tables",
+  "checked": "2026-12-21",
+  "stale_after_days": 30,
+  "note": "Dated reference figures for the landed cost of a card bought in Japan. Every figure can be replaced by a flag of japan.py landed. A null value means no figure could be sourced on the checked date: the tool then asks for it and does not guess. Rates are for HS heading 9504.40 (playing cards), the heading a UK advance tariff ruling uses for collectable trading card game cards. Customs decides the classification and the value of each parcel.",
+  "classification": {
+    "hs6": "9504.40",
+    "description": "Playing cards",
+    "note": "A UK advance tariff ruling valid January 2025 to January 2028 classifies collectable trading card game cards under commodity code 9504400000. Other customs authorities can classify differently.",
+    "sources": [
+      {
+        "url": "https://www.tax.service.gov.uk/search-for-advance-tariff-rulings/ruling/600009366",
+        "what": "UK advance tariff ruling, trading card game cards, 9504400000",
+        "checked": "2026-12-21",
+        "status": "primary page, read through a search result summary"
+      }
+    ]
+  },
+  "proxies": {
+    "none": {
+      "name": "No proxy",
+      "site": null,
+      "service_fee_jpy": {
+        "per": "order",
+        "marketplace": 0,
+        "shop": 0
+      },
+      "packing_fee_jpy_per_parcel": 0,
+      "payment_fee_pct": "0",
+      "status": "no fee",
+      "note": "Use this when the seller ships abroad itself or when someone in Japan forwards the parcel for free. Mercari Japan and Yahoo Auctions sellers ship inside Japan only.",
+      "sources": []
+    },
+    "buyee": {
+      "name": "Buyee",
+      "site": "https://buyee.jp",
+      "service_fee_jpy": {
+        "per": "order",
+        "marketplace": 500,
+        "shop": 500
+      },
+      "packing_fee_jpy_per_parcel": null,
+      "payment_fee_pct": null,
+      "status": "unverified, check the proxy's page",
+      "note": "Third-party figure: 500 yen per order from 2026-04-01 (300 yen before), said to follow an official notice dated 2026-03-13. Optional plans (inspection, protective packing), consolidation and payment fees are not in this table.",
+      "sources": [
+        {
+          "url": "https://japanlanded.pages.dev",
+          "what": "third-party fee comparison",
+          "checked": "2026-12-21",
+          "status": "third-party"
+        },
+        {
+          "url": "https://buyee.jp/help/common/guide/fee",
+          "what": "address tried for the proxy's own fee page; it returned HTTP 403 to a scripted read, so it was not read",
+          "checked": "2026-12-21",
+          "status": "not read"
+        }
+      ],
+      "referral": {
+        "url": "https://buyee.jp/?fc=6b28ca25bd474",
+        "who": "Bountypedia",
+        "for_you": "A new Buyee member who registers through this link gets a 1,000 JPY coupon off international shipping.",
+        "for_us": "Bountypedia receives a Buyee coupon after your first purchase reaches the Buyee warehouse. Coupons cannot be exchanged for cash.",
+        "disclosure": "Referral link of Bountypedia. It does not change any fee shown here, and Buyee is not ranked above the other proxies because of it.",
+        "conditions": "New members only. Buyee says that registering in a private or incognito window can prevent the coupon from being issued. Buyee can change or end the campaign without notice.",
+        "sources": [
+          {
+            "url": "https://media.buyee.jp/campaign/refer_a_friend/en/",
+            "what": "Buyee Refer-a-Friend campaign page: how the link is shared, when each coupon is issued, coupon rules",
+            "checked": "2026-12-21",
+            "status": "primary"
+          },
+          {
+            "url": "https://buyee.jp/helpcenter/guide/referral?lang=en",
+            "what": "Buyee help page on referrals; it returned HTTP 403 to a scripted read, so it was not read",
+            "checked": "2026-12-21",
+            "status": "not read"
+          }
+        ]
+      }
+    },
+    "zenmarket": {
+      "name": "ZenMarket",
+      "site": "https://zenmarket.jp",
+      "service_fee_jpy": {
+        "per": "item",
+        "marketplace": 800,
+        "shop": 500
+      },
+      "packing_fee_jpy_per_parcel": null,
+      "payment_fee_pct": null,
+      "payment_fee_hint": "A third-party page reports a ZenMarket deposit fee of about 1 percent. It is not applied by default: pass --payment-fee-pct 1 if it applies to you.",
+      "status": "unverified, check the proxy's page",
+      "note": "Third-party figures: 800 yen per item bought on Mercari or Yahoo Auctions, 500 yen per item bought from a shop.",
+      "sources": [
+        {
+          "url": "https://japanlanded.pages.dev",
+          "what": "third-party fee comparison",
+          "checked": "2026-12-21",
+          "status": "third-party"
+        },
+        {
+          "url": "https://zenmarket.jp/en/fees.aspx",
+          "what": "address tried for the proxy's own fee page; it returned HTTP 403 to a scripted read, so it was not read",
+          "checked": "2026-12-21",
+          "status": "not read"
+        }
+      ]
+    },
+    "neokyo": {
+      "name": "Neokyo",
+      "site": "https://neokyo.com",
+      "service_fee_jpy": {
+        "per": "item",
+        "marketplace": 350,
+        "shop": 350
+      },
+      "packing_fee_jpy_per_parcel": 500,
+      "payment_fee_pct": null,
+      "status": "unverified, check the proxy's page",
+      "note": "Third-party figures: 350 yen per item plus 500 yen packing per parcel.",
+      "sources": [
+        {
+          "url": "https://japanlanded.pages.dev",
+          "what": "third-party fee comparison",
+          "checked": "2026-12-21",
+          "status": "third-party"
+        },
+        {
+          "url": "https://neokyo.com",
+          "what": "the proxy's site; its fee page was not located on the checked date",
+          "checked": "2026-12-21",
+          "status": "not read"
+        }
+      ]
+    }
+  },
+  "shipping_reference": {
+    "ems": {
+      "name": "Japan Post EMS",
+      "note": "Reference only. It is used when you pass --shipping-ref ems-500g or ems-1kg. Proxies sell their own shipping methods at their own rates, some cheaper than EMS. The Japan Post page says zones 3 and 4 include tentative extra charges.",
+      "zones": {
+        "1": "China, South Korea, Taiwan",
+        "2": "Asia except China, South Korea, Taiwan",
+        "3": "Oceania, Canada, Mexico, Middle East, Europe",
+        "4": "United States, including Guam and other US territories",
+        "5": "Central and South America except Mexico, Africa"
+      },
+      "rates_jpy": {
+        "ems-500g": {
+          "1": 1450,
+          "2": 1900,
+          "3": 3150,
+          "4": 3900,
+          "5": 3600
+        },
+        "ems-1kg": {
+          "1": 2200,
+          "2": 3150,
+          "3": 4400,
+          "4": 5300,
+          "5": 5100
+        }
+      },
+      "sources": [
+        {
+          "url": "https://www.post.japanpost.jp/send/oversea/charge/list-ems/all_en.html",
+          "what": "Japan Post EMS rate table, all zones",
+          "checked": "2026-12-21",
+          "status": "primary"
+        }
+      ]
+    }
+  },
+  "destinations": {
+    "US": {
+      "name": "United States",
+      "currency": "USD",
+      "ems_zone": "4",
+      "vat": {
+        "label": "federal import VAT",
+        "pct": "0",
+        "base": "goods",
+        "low_value": null,
+        "note": "The United States has no federal VAT on imports. State sales or use tax is not part of this estimate.",
+        "status": "general rule, no page read on the checked date",
+        "sources": []
+      },
+      "duty": {
+        "pct": null,
+        "base": "goods",
+        "low_value": null,
+        "ask": "Which US duty rate applies today to goods of Japanese origin under heading 9504.40? Pass --duty-pct.",
+        "hint": "Law-firm alerts dated 2026-07-24 report Section 301 duties that bring the combined rate for Japan to 12.5 percent when the normal rate is lower, and a trade report of January 2024 gives the normal rate of 9504.40.00 as free. That would be --duty-pct 12.5. Not confirmed against a primary source on the checked date, and US tariffs changed several times in 2026.",
+        "note": "The duty-free allowance for parcels worth 800 USD or less is suspended for all countries, mail included (Federal Register rules of 2026-06-24). Bona fide gifts worth 100 USD or less keep their own exemption. Mail parcels now need a postal informal entry, so a broker or carrier fee is likely: add it with --clearance-fee.",
+        "status": "rate not sourced",
+        "sources": [
+          {
+            "url": "https://www.govinfo.gov/content/pkg/FR-2026-06-24/html/2026-12669.htm",
+            "what": "Federal Register, suspension of the de minimis exemption for mail shipments and new postal informal entry",
+            "checked": "2026-12-21",
+            "status": "primary"
+          },
+          {
+            "url": "https://www.honigman.com/alert-3462",
+            "what": "law-firm alert on the Section 301 duties in force from 2026-07-24, 12.5 percent combined rate for Japan",
+            "checked": "2026-12-21",
+            "status": "third-party, read through a search result summary"
+          },
+          {
+            "url": "https://www.strtrade.com/trade-news-resources/str-trade-report/january/playing-cards-reclassified-but-remain-duty-free",
+            "what": "trade report, HTSUS 9504.40.00 duty free at the normal rate (January 2024)",
+            "checked": "2026-12-21",
+            "status": "third-party, read through a search result summary"
+          }
+        ]
+      },
+      "clearance_fee_hint": "Carrier or broker entry fee: not sourced. Ask the proxy or the carrier."
+    },
+    "GB": {
+      "name": "United Kingdom (Great Britain)",
+      "currency": "GBP",
+      "ems_zone": "3",
+      "vat": {
+        "label": "VAT",
+        "pct": "20",
+        "base": "cif",
+        "low_value": null,
+        "note": "VAT is charged on all goods sent from outside the UK, except gifts worth 39 GBP or less. For a parcel worth 135 GBP or less the seller is meant to charge it at checkout; above that the carrier collects it. Base used here: goods plus shipping plus duty (assumption, change with --vat-base).",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://www.gov.uk/goods-sent-from-abroad/tax-and-duty",
+            "what": "GOV.UK, tax and customs for goods sent from abroad",
+            "checked": "2026-12-21",
+            "status": "primary"
+          },
+          {
+            "url": "https://www.trade-tariff.service.gov.uk/api/v2/commodities/9504400000",
+            "what": "UK Trade Tariff, commodity 9504400000, VAT 20.00 %",
+            "checked": "2026-12-21",
+            "status": "primary"
+          }
+        ]
+      },
+      "duty": {
+        "pct": "2",
+        "base": "cif",
+        "low_value": {
+          "at_or_below": "135",
+          "currency": "GBP",
+          "basis": "goods",
+          "pct": "0",
+          "flat_per_line": "0",
+          "note": "No customs duty on non-excise goods worth 135 GBP or less."
+        },
+        "note": "Third country duty 2.00 % on 9504400000, charged on the price paid plus postage, packaging and insurance. The tariff also lists a 0.00 % preference for Japan; it needs proof of origin that a private seller will not give, so it is not applied. Northern Ireland follows other rules.",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://www.gov.uk/goods-sent-from-abroad/tax-and-duty",
+            "what": "GOV.UK, duty threshold of 135 GBP and duty base",
+            "checked": "2026-12-21",
+            "status": "primary"
+          },
+          {
+            "url": "https://www.trade-tariff.service.gov.uk/api/v2/commodities/9504400000",
+            "what": "UK Trade Tariff, commodity 9504400000, third country duty 2.00 %, Japan preference 0.00 %",
+            "checked": "2026-12-21",
+            "status": "primary"
+          }
+        ]
+      },
+      "clearance_fee_hint": "Carrier handling fee: not sourced. Ask the carrier."
+    },
+    "FR": {
+      "name": "France",
+      "currency": "EUR",
+      "ems_zone": "3",
+      "vat": {
+        "label": "VAT (TVA)",
+        "pct": "20",
+        "base": "cif",
+        "low_value": null,
+        "note": "Import VAT applies from the first euro. Base used here: goods plus shipping plus duty (assumption, change with --vat-base).",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://europa.eu/youreurope/business/taxation/vat/vat-rules-rates/index_en.htm",
+            "what": "Your Europe, standard VAT rates per EU country, page last checked 2026-07-13",
+            "checked": "2026-12-21",
+            "status": "primary"
+          }
+        ]
+      },
+      "duty": {
+        "use": "EU"
+      },
+      "clearance_fee_hint": "Carrier handling fee: not sourced. Ask the carrier."
+    },
+    "DE": {
+      "name": "Germany",
+      "currency": "EUR",
+      "ems_zone": "3",
+      "vat": {
+        "label": "VAT (Einfuhrumsatzsteuer)",
+        "pct": "19",
+        "base": "cif",
+        "low_value": null,
+        "note": "Import VAT applies from the first euro. Base used here: goods plus shipping plus duty (assumption, change with --vat-base).",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://europa.eu/youreurope/business/taxation/vat/vat-rules-rates/index_en.htm",
+            "what": "Your Europe, standard VAT rates per EU country, page last checked 2026-07-13",
+            "checked": "2026-12-21",
+            "status": "primary"
+          }
+        ]
+      },
+      "duty": {
+        "use": "EU"
+      },
+      "clearance_fee_hint": "Carrier handling fee: not sourced. Ask the carrier."
+    },
+    "ES": {
+      "name": "Spain",
+      "currency": "EUR",
+      "ems_zone": "3",
+      "vat": {
+        "label": "VAT (IVA)",
+        "pct": "21",
+        "base": "cif",
+        "low_value": null,
+        "note": "Import VAT applies from the first euro. Base used here: goods plus shipping plus duty (assumption, change with --vat-base). The Canary Islands, Ceuta and Melilla follow other rules.",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://europa.eu/youreurope/business/taxation/vat/vat-rules-rates/index_en.htm",
+            "what": "Your Europe, standard VAT rates per EU country, page last checked 2026-07-13",
+            "checked": "2026-12-21",
+            "status": "primary"
+          }
+        ]
+      },
+      "duty": {
+        "use": "EU"
+      },
+      "clearance_fee_hint": "Carrier handling fee: not sourced. Ask the carrier."
+    },
+    "IT": {
+      "name": "Italy",
+      "currency": "EUR",
+      "ems_zone": "3",
+      "vat": {
+        "label": "VAT (IVA)",
+        "pct": "22",
+        "base": "cif",
+        "low_value": null,
+        "note": "Import VAT applies from the first euro. Base used here: goods plus shipping plus duty (assumption, change with --vat-base).",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://europa.eu/youreurope/business/taxation/vat/vat-rules-rates/index_en.htm",
+            "what": "Your Europe, standard VAT rates per EU country, page last checked 2026-07-13",
+            "checked": "2026-12-21",
+            "status": "primary"
+          }
+        ]
+      },
+      "duty": {
+        "use": "EU"
+      },
+      "clearance_fee_hint": "Carrier handling fee: not sourced. Ask the carrier."
+    },
+    "MY": {
+      "name": "Malaysia",
+      "currency": "MYR",
+      "ems_zone": "2",
+      "vat": {
+        "label": "sales tax",
+        "pct": null,
+        "base": "cif",
+        "low_value": {
+          "at_or_below": "500",
+          "currency": "MYR",
+          "basis": "cif",
+          "pct": "0",
+          "note": "Parcels by air courier or post worth 500 MYR or less (cost, insurance and freight) are reported free of sales tax at import. A seller registered in Malaysia for low value goods adds 10 percent sales tax at checkout on goods sold at 500 MYR or less: if your proxy does, pass --vat-pct 10."
+        },
+        "ask": "Which Malaysian sales tax rate applies to trading cards above 500 MYR? Pass --vat-pct.",
+        "hint": "Malaysian sales tax on imports is set per tariff code. The rate for 9504.40 was not sourced on the checked date. Check the Royal Malaysian Customs tariff search (JKDM HS Explorer).",
+        "note": "The 10 percent low value goods tax is from the Ministry of Finance press release of 2023-12-18 (in force 2024-01-01). The 500 MYR relief at import comes from carrier guides.",
+        "status": "low value rule sourced, rate above 500 MYR not sourced",
+        "sources": [
+          {
+            "url": "https://mof.gov.my/portal/en/news/press-release/sales-tax-on-imported-low-value-goods-sold-online",
+            "what": "Ministry of Finance Malaysia, 10 % sales tax on low value goods of 500 MYR or less from 2024-01-01",
+            "checked": "2026-12-21",
+            "status": "primary"
+          },
+          {
+            "url": "https://www.dhl.com/discover/en-my/logistics-advice/import-export-advice/de-minimis-thresholds-guide",
+            "what": "carrier guides returned by a web search (DHL, FedEx) for the 500 MYR de minimis on air courier and post; the exact page carrying the sentence was not opened",
+            "checked": "2026-12-21",
+            "status": "third-party, read through a search result summary"
+          }
+        ]
+      },
+      "duty": {
+        "pct": null,
+        "base": "cif",
+        "low_value": {
+          "at_or_below": "500",
+          "currency": "MYR",
+          "basis": "cif",
+          "pct": "0",
+          "flat_per_line": "0",
+          "note": "Parcels by air courier or post worth 500 MYR or less (cost, insurance and freight) are reported free of import duty."
+        },
+        "ask": "Which Malaysian import duty rate applies to trading cards (9504.40) above 500 MYR? Pass --duty-pct.",
+        "hint": "Not sourced on the checked date. Check the Royal Malaysian Customs tariff search (JKDM HS Explorer).",
+        "status": "low value rule third-party, rate above 500 MYR not sourced",
+        "sources": [
+          {
+            "url": "https://www.dhl.com/discover/en-my/logistics-advice/import-export-advice/de-minimis-thresholds-guide",
+            "what": "carrier guides returned by a web search (DHL, FedEx) for the 500 MYR de minimis on air courier and post; the exact page carrying the sentence was not opened",
+            "checked": "2026-12-21",
+            "status": "third-party, read through a search result summary"
+          }
+        ]
+      },
+      "clearance_fee_hint": "Carrier handling fee: not sourced. Ask the carrier."
+    },
+    "SG": {
+      "name": "Singapore",
+      "currency": "SGD",
+      "ems_zone": "2",
+      "vat": {
+        "label": "GST",
+        "pct": "9",
+        "base": "cif",
+        "low_value": {
+          "at_or_below": "400",
+          "currency": "SGD",
+          "basis": "cif",
+          "pct": "0",
+          "note": "No GST at import on parcels by air or post worth 400 SGD or less (cost, insurance and freight) when the seller is not registered for Singapore GST. A registered seller or marketplace adds 9 percent at checkout on items of 400 SGD or less: if your proxy does, pass --vat-pct 9."
+        },
+        "note": "Above 400 SGD, GST is charged at import on the cost, insurance and freight value.",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/basics-of-gst/current-gst-rates",
+            "what": "IRAS, current GST rate 9 %",
+            "checked": "2026-12-21",
+            "status": "primary"
+          },
+          {
+            "url": "https://www.customs.gov.sg/personal-shipment/buying-from-overseas/gst-on-low-value-goods/",
+            "what": "Singapore Customs, GST on low-value goods, page updated 2026-03-25",
+            "checked": "2026-12-21",
+            "status": "primary"
+          },
+          {
+            "url": "https://www.customs.gov.sg/personal-shipment/buying-from-overseas/paying-gst-duty-for-postal-courier-items/",
+            "what": "Singapore Customs, GST relief for postal and air imports of 400 SGD or less, page updated 2026-02-19",
+            "checked": "2026-12-21",
+            "status": "primary"
+          }
+        ]
+      },
+      "duty": {
+        "pct": "0",
+        "base": "cif",
+        "low_value": null,
+        "note": "Singapore Customs lists four groups of dutiable goods: intoxicating liquors, tobacco products, motor vehicles and petroleum products. All other goods are non-dutiable.",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://customs.gov.sg/files/businesses/E_Guide_for_Newly_Registered_Traders__Dec_2024_.pdf",
+            "what": "Singapore Customs trader guide, four categories of dutiable goods",
+            "checked": "2026-12-21",
+            "status": "primary page, read through a search result summary"
+          }
+        ]
+      },
+      "clearance_fee_hint": "Carrier handling fee: not sourced. Ask the carrier."
+    },
+    "AU": {
+      "name": "Australia",
+      "currency": "AUD",
+      "ems_zone": "3",
+      "vat": {
+        "label": "GST",
+        "pct": "10",
+        "base": "cif",
+        "low_value": {
+          "at_or_below": "1000",
+          "currency": "AUD",
+          "basis": "goods",
+          "pct": "0",
+          "note": "No GST at the border on goods with a customs value of 1,000 AUD or less. A seller or marketplace registered for Australian GST adds 10 percent at checkout: if your proxy does, pass --vat-pct 10."
+        },
+        "note": "Above 1,000 AUD an import declaration is needed and GST, duty and clearance charges are paid at the border. Base used here: goods plus shipping plus duty (assumption, change with --vat-base).",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://business.gov.au/products-and-services/importing/importing-and-your-business",
+            "what": "business.gov.au, most imports are subject to 10 % GST, 1,000 AUD declaration threshold",
+            "checked": "2026-12-21",
+            "status": "primary"
+          },
+          {
+            "url": "https://www.abf.gov.au/help-and-support-subsite/FactSheets/buying-internet.pdf",
+            "what": "Australian Border Force fact sheet, no duty or GST at the border at or below 1,000 AUD",
+            "checked": "2026-12-21",
+            "status": "primary page, read through a search result summary"
+          }
+        ]
+      },
+      "duty": {
+        "pct": "5",
+        "base": "goods",
+        "low_value": {
+          "at_or_below": "1000",
+          "currency": "AUD",
+          "basis": "goods",
+          "pct": "0",
+          "flat_per_line": "0",
+          "note": "No customs duty on goods with a customs value of 1,000 AUD or less."
+        },
+        "note": "General rate 5 % for 9504.40.00 (playing cards). A lower rate under the Japan-Australia agreement may exist; it needs proof of origin and was not checked, so it is not applied. Duty base used here: the goods without international freight (assumption, change with --duty-base).",
+        "status": "sourced through a search result summary",
+        "sources": [
+          {
+            "url": "https://www.abf.gov.au/importing-exporting-and-manufacturing/tariff-classification/current-tariff/schedule-3/section-xx/chapter-95",
+            "what": "Australian Border Force, current tariff chapter 95, 9504.40.00 playing cards 5 %. The page returned HTTP 403 to a direct read.",
+            "checked": "2026-12-21",
+            "status": "primary page, read through a search result summary"
+          }
+        ]
+      },
+      "clearance_fee_hint": "Import declaration and broker charges above 1,000 AUD: not sourced. Ask the carrier."
+    },
+    "CA": {
+      "name": "Canada",
+      "currency": "CAD",
+      "ems_zone": "3",
+      "vat": {
+        "label": "GST (federal part only)",
+        "pct": "5",
+        "base": "goods",
+        "low_value": {
+          "at_or_below": "20",
+          "currency": "CAD",
+          "basis": "goods",
+          "pct": "0",
+          "note": "Mail items worth 20 CAD or less are exempt from duty and taxes."
+        },
+        "note": "Only the 5 % federal GST is applied. Your province adds HST or PST on top: pass the full rate with --vat-pct. Base used here: the goods without international freight, plus duty (assumption, change with --vat-base).",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://www.cbsa-asfc.gc.ca/import/postal-postale/dtytx-drttx-eng.html",
+            "what": "CBSA, duties and taxes on mail imports, 5 % GST, 20 CAD exemption, page modified 2025-11-25",
+            "checked": "2026-12-21",
+            "status": "primary"
+          }
+        ]
+      },
+      "duty": {
+        "pct": "0",
+        "base": "goods",
+        "low_value": null,
+        "note": "Customs Tariff 2026, tariff item 9504.40.00: most-favoured-nation rate Free.",
+        "status": "sourced",
+        "sources": [
+          {
+            "url": "https://www.cbsa-asfc.gc.ca/trade-commerce/tariff-tarif/2026/html/00/ch95-eng.html",
+            "what": "CBSA Customs Tariff 2026, chapter 95, 9504.40.00 Free",
+            "checked": "2026-12-21",
+            "status": "primary"
+          }
+        ]
+      },
+      "clearance_fee_hint": "Canada Post charges a handling fee of 9.95 CAD per dutiable or taxable mail item (canadapost-postescanada.ca, read 2026-12-21). Add it with --clearance-fee 9.95. Couriers charge their own fees."
+    }
+  },
+  "shared_duty": {
+    "EU": {
+      "pct": "2.7",
+      "base": "cif",
+      "low_value": {
+        "at_or_below": "150",
+        "currency": "EUR",
+        "basis": "goods",
+        "pct": "0",
+        "flat_per_line": "3",
+        "flat_currency": "EUR",
+        "note": "Temporary EU customs duty of 3 EUR per item on consignments with an intrinsic value of 150 EUR or less, from 2026-07-01 to 2028-07-01. An item is a declaration line: cards of the same tariff code count as one line. The source describes it for distance sales to consumers; it does not say how a purchase from a private seller is treated. Change the count with --duty-lines or remove the line with --duty-flat 0."
+      },
+      "note": "Above 150 EUR: third country duty 2.70 % on 9504 40 00, on goods plus shipping (assumption for the base, change with --duty-base). A lower rate under the EU-Japan agreement may exist; it needs proof of origin and was not checked, so it is not applied. The same EU page says a separate handling fee could start around the end of 2026: not included, add it with --clearance-fee if it applies.",
+      "status": "sourced",
+      "sources": [
+        {
+          "url": "https://trade.ec.europa.eu/access-to-markets/en/news/eu-applies-eu3-customs-duty-item-low-value-e-commerce-consignments",
+          "what": "European Commission, Access2Markets, 3 EUR customs duty per item on low-value consignments, page dated 2026-06-30",
+          "checked": "2026-12-21",
+          "status": "primary"
+        },
+        {
+          "url": "https://www.trade-tariff.service.gov.uk/xi/api/v2/commodities/9504400000",
+          "what": "UK Trade Tariff, Northern Ireland view that carries the EU tariff: commodity 9504400000, third country duty 2.70 %",
+          "checked": "2026-12-21",
+          "status": "official mirror of the EU tariff, not the EU TARIC site itself"
+        }
+      ]
+    }
+  }
+}

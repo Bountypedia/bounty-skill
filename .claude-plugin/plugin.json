@@ -1,0 +1,23 @@
+{
+  "name": "bounty-skill",
+  "displayName": "The Bounty skill",
+  "description": "5 Claude skills for One Piece cards (ONE PIECE CARD GAME, unofficial): find the exact card, find what it really sells for, find the cheapest listing, then count the cost from Japan, the fees, the grade and the risk. Nothing is bought or sold without your yes.",
+  "author": {
+    "name": "Bountypedia",
+    "url": "https://bountypedia.com"
+  },
+  "homepage": "https://bountypedia.com",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "claude-skills",
+    "one-piece-card-game",
+    "optcg",
+    "one-piece-tcg",
+    "trading-cards",
+    "collectibles",
+    "price-check",
+    "card-grading",
+    "bountypedia"
+  ]
+}

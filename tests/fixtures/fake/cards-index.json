@@ -1,0 +1,865 @@
+{
+ "name": "Bountypedia card index",
+ "source": "https://bountypedia.com",
+ "generated": "2026-12-21",
+ "note": "TEST FIXTURE: 61 cards cut from the real index. Facts only (code, name, set, rarity, distribution). Page of a card: https://bountypedia.com/{en|fr|es|it}/one-piece/{era}/{s}/{g}/ where era is the era of the line.",
+ "counts": {
+  "cards": 61,
+  "sets": 24,
+  "lines": 5
+ },
+ "lines": {
+  "animetopia-pencil-boards": {
+   "name": "Animetopia Pencil Boards",
+   "era": "vintage"
+  },
+  "hyper-battle": {
+   "name": "Carddass Hyper Battle",
+   "era": "vintage",
+   "publisher": "Bandai"
+  },
+  "optcg": {
+   "name": "One Piece Card Game",
+   "era": "modern",
+   "publisher": "Bandai"
+  },
+  "panini": {
+   "name": "Panini One Piece",
+   "era": "vintage",
+   "publisher": "Panini"
+  },
+  "showa-note-pencil-boards": {
+   "name": "Showa Note Pencil Boards",
+   "era": "vintage",
+   "publisher": "Showa Note"
+  }
+ },
+ "sets": {
+  "animetopia-pencil-boards/1999": {
+   "name": "1999",
+   "kind": "object",
+   "y": 1999,
+   "n": 1
+  },
+  "animetopia-pencil-boards/2000": {
+   "name": "2000",
+   "kind": "object",
+   "y": 2000,
+   "n": 9
+  },
+  "animetopia-pencil-boards/2001": {
+   "name": "2001",
+   "kind": "object",
+   "y": 2001,
+   "n": 7
+  },
+  "hyper-battle/promos": {
+   "name": "Promotional Cards",
+   "kind": "promo",
+   "n": 29
+  },
+  "optcg/anniversary-sets": {
+   "name": "Anniversary Sets",
+   "kind": "promo",
+   "n": 69
+  },
+  "optcg/eb-01": {
+   "name": "EB-01 Memorial Collection",
+   "kind": "extra-booster",
+   "y": 2024,
+   "m": 1,
+   "n": 80
+  },
+  "optcg/eb-02": {
+   "name": "EB-02 Anime 25th Collection",
+   "kind": "extra-booster",
+   "y": 2025,
+   "m": 1,
+   "n": 105
+  },
+  "optcg/family-deck-set": {
+   "name": "Family Deck Set",
+   "kind": "other",
+   "y": 2023,
+   "m": 4,
+   "n": 51
+  },
+  "optcg/flagship-battle": {
+   "name": "Flagship Battle",
+   "kind": "tournament",
+   "n": 32
+  },
+  "optcg/magazines-and-books": {
+   "name": "Magazines & Books",
+   "kind": "promo",
+   "n": 101
+  },
+  "optcg/movies-events-campaigns": {
+   "name": "Movies, Events & Campaigns",
+   "kind": "promo",
+   "n": 58
+  },
+  "optcg/op-01": {
+   "name": "OP-01 Romance Dawn",
+   "kind": "booster",
+   "y": 2022,
+   "m": 7,
+   "n": 154
+  },
+  "optcg/op-05": {
+   "name": "OP-05 Awakening of the New Era",
+   "kind": "booster",
+   "y": 2023,
+   "m": 8,
+   "n": 154
+  },
+  "optcg/op-06": {
+   "name": "OP-06 Wings of the Captain",
+   "kind": "booster",
+   "y": 2023,
+   "m": 11,
+   "n": 150
+  },
+  "optcg/op-09": {
+   "name": "OP-09 Emperors in the New World",
+   "kind": "booster",
+   "y": 2024,
+   "m": 8,
+   "n": 158
+  },
+  "optcg/op-11": {
+   "name": "OP-11 A Fist of Divine Speed",
+   "kind": "booster",
+   "y": 2025,
+   "m": 3,
+   "n": 155
+  },
+  "optcg/prb-01": {
+   "name": "PRB-01 One Piece Card The Best",
+   "kind": "premium-booster",
+   "y": 2024,
+   "m": 7,
+   "n": 319
+  },
+  "optcg/prb-02": {
+   "name": "PRB-02 One Piece Card The Best Vol. 2",
+   "kind": "premium-booster",
+   "y": 2025,
+   "m": 7,
+   "n": 316
+  },
+  "optcg/premium-card-collection": {
+   "name": "Premium Card Collection",
+   "kind": "pcc",
+   "n": 182
+  },
+  "optcg/promotion-packs": {
+   "name": "Promotion Packs & Sets",
+   "kind": "promo",
+   "n": 217
+  },
+  "optcg/st-01": {
+   "name": "ST-01 Straw Hat Crew",
+   "kind": "starter",
+   "y": 2022,
+   "m": 7,
+   "n": 17
+  },
+  "optcg/st-18": {
+   "name": "ST-18 Purple Monkey.D.Luffy",
+   "kind": "starter",
+   "y": 2024,
+   "m": 7,
+   "n": 15
+  },
+  "panini/epic-journey": {
+   "name": "Epic Journey",
+   "kind": "booster",
+   "y": 2022,
+   "m": 10,
+   "n": 234
+  },
+  "showa-note-pencil-boards/part-2": {
+   "name": "Part 2",
+   "kind": "object",
+   "n": 2
+  }
+ },
+ "cards": [
+  {
+   "c": "C-A2",
+   "n": "Zoro",
+   "s": "hyper-battle/promos",
+   "g": "c-a2",
+   "ja": "ゾロ",
+   "r": "Promo",
+   "d": "Included inside the Piece 2 DVD & Video Release"
+  },
+  {
+   "c": "OP01-001",
+   "n": "Roronoa Zoro",
+   "s": "optcg/op-01",
+   "g": "op01-001",
+   "ja": "ロロノア・ゾロ",
+   "r": "Leader",
+   "k": "Leader",
+   "col": "Red"
+  },
+  {
+   "c": "OP01-001",
+   "n": "Roronoa Zoro",
+   "s": "optcg/op-01",
+   "g": "op01-001-p2",
+   "ja": "ロロノア・ゾロ",
+   "r": "Leader (Parallel 2)",
+   "k": "Leader",
+   "col": "Red",
+   "of": "optcg/op-01/op01-001"
+  },
+  {
+   "c": "OP01-026",
+   "n": "Gum-Gum Fire-Fist Pistol Red Hawk",
+   "s": "optcg/op-01",
+   "g": "op01-026",
+   "ja": "ゴムゴムの火拳銃",
+   "r": "Rare",
+   "k": "Event",
+   "col": "Red"
+  },
+  {
+   "c": "OP05-001",
+   "n": "Sabo",
+   "s": "optcg/op-05",
+   "g": "op05-001",
+   "ja": "サボ",
+   "r": "Leader",
+   "k": "Leader",
+   "col": "Red/Black"
+  },
+  {
+   "c": "OP05-001",
+   "n": "Sabo",
+   "s": "optcg/op-05",
+   "g": "op05-001-p1",
+   "ja": "サボ",
+   "r": "Leader (Parallel)",
+   "k": "Leader",
+   "col": "Red/Black",
+   "of": "optcg/op-05/op05-001"
+  },
+  {
+   "c": "OP05-002",
+   "n": "Belo Betty",
+   "s": "optcg/op-05",
+   "g": "op05-002",
+   "ja": "ベロ・ベティ",
+   "r": "Leader",
+   "k": "Leader",
+   "col": "Red/Yellow"
+  },
+  {
+   "c": "OP05-002",
+   "n": "Belo Betty",
+   "s": "optcg/op-05",
+   "g": "op05-002-p1",
+   "ja": "ベロ・ベティ",
+   "r": "Leader (Parallel)",
+   "k": "Leader",
+   "col": "Red/Yellow",
+   "of": "optcg/op-05/op05-002"
+  },
+  {
+   "c": "OP05-060",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-05",
+   "g": "op05-060",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Leader",
+   "k": "Leader",
+   "col": "Purple"
+  },
+  {
+   "c": "OP05-060",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-05",
+   "g": "op05-060-p1",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Leader (Parallel)",
+   "k": "Leader",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-060"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-05",
+   "g": "op05-119",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare",
+   "k": "Character",
+   "col": "Purple"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-05",
+   "g": "op05-119-p1",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Parallel)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-05",
+   "g": "op05-119-p2",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Parallel 2)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP06-118",
+   "n": "Roronoa Zoro",
+   "s": "optcg/op-06",
+   "g": "op06-118",
+   "ja": "ロロノア・ゾロ",
+   "r": "Secret Rare",
+   "k": "Character",
+   "col": "Green"
+  },
+  {
+   "c": "OP06-118",
+   "n": "Roronoa Zoro",
+   "s": "optcg/op-06",
+   "g": "op06-118-p1",
+   "ja": "ロロノア・ゾロ",
+   "r": "Secret Rare (Parallel)",
+   "k": "Character",
+   "col": "Green",
+   "of": "optcg/op-06/op06-118"
+  },
+  {
+   "c": "OP06-118",
+   "n": "Roronoa Zoro",
+   "s": "optcg/op-06",
+   "g": "op06-118-p2",
+   "ja": "ロロノア・ゾロ",
+   "r": "Secret Rare (Parallel 2)",
+   "k": "Character",
+   "col": "Green",
+   "of": "optcg/op-06/op06-118"
+  },
+  {
+   "c": "EB01-061",
+   "n": "Mr.2.Bon.Kurei(Bentham)",
+   "s": "optcg/eb-01",
+   "g": "eb01-061",
+   "ja": "Mr.2・ボン・クレー(ベンサム)",
+   "r": "Secret Rare",
+   "k": "Character",
+   "col": "Purple"
+  },
+  {
+   "c": "EB01-061",
+   "n": "Mr.2.Bon.Kurei(Bentham)",
+   "s": "optcg/eb-01",
+   "g": "eb01-061-p1",
+   "ja": "Mr.2・ボン・クレー(ベンサム)",
+   "r": "Secret Rare (Parallel)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/eb-01/eb01-061"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/prb-01",
+   "g": "op05-119-p3",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Parallel 3)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/prb-01",
+   "g": "op05-119-r1",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Reprint)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/prb-01",
+   "g": "op05-119-r2",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Reprint 2)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP06-118",
+   "n": "Roronoa Zoro",
+   "s": "optcg/prb-01",
+   "g": "op06-118-r1",
+   "ja": "ロロノア・ゾロ",
+   "r": "Secret Rare (Reprint)",
+   "k": "Character",
+   "col": "Green",
+   "of": "optcg/op-06/op06-118"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-09",
+   "g": "op05-119-p5",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Special (Parallel 5)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "EB02-005",
+   "n": "Fake Straw Hat Crew",
+   "s": "optcg/eb-02",
+   "g": "eb02-005",
+   "ja": "ニセ麦わらの一味",
+   "r": "Common",
+   "k": "Character",
+   "col": "Red"
+  },
+  {
+   "c": "OP05-001",
+   "n": "Sabo",
+   "s": "optcg/eb-02",
+   "g": "op05-001-p2",
+   "ja": "サボ",
+   "r": "Leader (Parallel 2)",
+   "k": "Leader",
+   "col": "Red/Black",
+   "of": "optcg/op-05/op05-001"
+  },
+  {
+   "c": "OP05-002",
+   "n": "Belo Betty",
+   "s": "optcg/eb-02",
+   "g": "op05-002-p2",
+   "ja": "ベロ・ベティ",
+   "r": "Leader (Parallel 2)",
+   "k": "Leader",
+   "col": "Red/Yellow",
+   "of": "optcg/op-05/op05-002"
+  },
+  {
+   "c": "OP05-060",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/eb-02",
+   "g": "op05-060-p4",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Leader (Parallel 4)",
+   "k": "Leader",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-060"
+  },
+  {
+   "c": "OP11-118",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-11",
+   "g": "op11-118",
+   "ja": "モンキー・Ｄ・ルフィ",
+   "r": "Secret Rare",
+   "k": "Character",
+   "col": "Blue"
+  },
+  {
+   "c": "OP11-118",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-11",
+   "g": "op11-118-p1",
+   "ja": "モンキー・Ｄ・ルフィ",
+   "r": "Secret Rare (Parallel)",
+   "k": "Character",
+   "col": "Blue",
+   "of": "optcg/op-11/op11-118"
+  },
+  {
+   "c": "OP11-118",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-11",
+   "g": "op11-118-p2",
+   "ja": "モンキー・Ｄ・ルフィ",
+   "r": "Secret Rare (Parallel 2)",
+   "k": "Character",
+   "col": "Blue",
+   "of": "optcg/op-11/op11-118"
+  },
+  {
+   "c": "OP11-119",
+   "n": "Koby",
+   "s": "optcg/op-11",
+   "g": "op11-119",
+   "ja": "コビー",
+   "r": "Secret Rare",
+   "k": "Character",
+   "col": "Black"
+  },
+  {
+   "c": "OP11-119",
+   "n": "Koby",
+   "s": "optcg/op-11",
+   "g": "op11-119-p1",
+   "ja": "コビー",
+   "r": "Secret Rare (Parallel)",
+   "k": "Character",
+   "col": "Black",
+   "of": "optcg/op-11/op11-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-11",
+   "g": "op05-119-p6",
+   "ja": "モンキー・Ｄ・ルフィ",
+   "r": "Special (Parallel 6)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-11",
+   "g": "op05-119-p7",
+   "ja": "モンキー・Ｄ・ルフィ",
+   "r": "Special (Parallel 7)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "EB01-061",
+   "n": "Mr.2.Bon.Kurei(Bentham)",
+   "s": "optcg/prb-02",
+   "g": "eb01-061-r1",
+   "ja": "Mr.2・ボン・クレー(ベンサム)",
+   "r": "Secret Rare (Reprint)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/eb-01/eb01-061"
+  },
+  {
+   "c": "OP06-118",
+   "n": "Roronoa Zoro",
+   "s": "optcg/prb-02",
+   "g": "op06-118-r2",
+   "ja": "ロロノア・ゾロ",
+   "r": "Secret Rare (Reprint 2)",
+   "k": "Character",
+   "col": "Green",
+   "of": "optcg/op-06/op06-118"
+  },
+  {
+   "c": "ST01-001",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/st-01",
+   "g": "st01-001",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Leader",
+   "k": "Leader",
+   "col": "Red"
+  },
+  {
+   "c": "ST01-001",
+   "n": "Monkey.D.Luffy (Parallel)",
+   "s": "optcg/family-deck-set",
+   "g": "st01-001-p1",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Leader (Parallel)",
+   "k": "Leader",
+   "col": "Red",
+   "of": "optcg/st-01/st01-001"
+  },
+  {
+   "c": "OP05-060",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/st-18",
+   "g": "op05-060-p3",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Leader (Parallel 3)",
+   "k": "Leader",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-060"
+  },
+  {
+   "c": "ST01-001",
+   "n": "Monkey.D.Luffy (Parallel)",
+   "s": "optcg/flagship-battle",
+   "g": "st01-001-p3",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Leader (Parallel 3)",
+   "y": 2022,
+   "d": "Winner prize of the 2022 Flagship Battles.",
+   "k": "Leader",
+   "col": "Red",
+   "of": "optcg/st-01/st01-001"
+  },
+  {
+   "c": "OP11-119",
+   "n": "Koby",
+   "s": "optcg/flagship-battle",
+   "g": "op11-119-p2",
+   "ja": "コビー",
+   "r": "Secret Rare (Parallel 2)",
+   "y": 2025,
+   "m": 4,
+   "d": "Winner prize of the April 2025 Flagship Battles.",
+   "k": "Character",
+   "col": "Black",
+   "of": "optcg/op-11/op11-119"
+  },
+  {
+   "c": "P-001",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/promotion-packs",
+   "g": "p-001",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Promo",
+   "y": 2022,
+   "m": 8,
+   "d": "Came in Promotion Pack 2022, given to every player of the Flagship Battles from August 2022 to January 2023, in stores across Japan.",
+   "k": "Character",
+   "col": "Red"
+  },
+  {
+   "c": "P-001",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/promotion-packs",
+   "g": "p-001-p2",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Promo (Parallel 2)",
+   "y": 2022,
+   "m": 9,
+   "d": "Came with the Championship Set 2022, sold to the players of the Championship 2022 qualifiers from September 2022, then on Premium Bandai from February 2023.",
+   "k": "Character",
+   "col": "Red",
+   "of": "optcg/promotion-packs/p-001"
+  },
+  {
+   "c": "P-001",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/promotion-packs",
+   "g": "p-001-p5",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Promo (Parallel 5)",
+   "y": 2023,
+   "m": 3,
+   "d": "Won in a draw by 30 viewers who beat Kaido in Challenge Kaido!, the interactive game of the ONE PIECE anime on Fuji TV, from March 19 to May 28, 2023.",
+   "k": "Character",
+   "col": "Red",
+   "of": "optcg/promotion-packs/p-001"
+  },
+  {
+   "c": "OP01-001",
+   "n": "Roronoa Zoro",
+   "s": "optcg/magazines-and-books",
+   "g": "op01-001-p3",
+   "ja": "ロロノア・ゾロ",
+   "r": "Leader (Parallel 3)",
+   "y": 2023,
+   "m": 12,
+   "d": "Came with the LECAFIG figure of the mail-in offer of issue 3 of Weekly Shonen Jump, on sale December 18, 2023.",
+   "k": "Leader",
+   "col": "Red",
+   "of": "optcg/op-01/op01-001"
+  },
+  {
+   "c": "ST01-001",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/magazines-and-books",
+   "g": "st01-001-p4",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Leader (Parallel 4)",
+   "y": 2023,
+   "m": 1,
+   "d": "Came with the LECAFIG figure of the mail-in offer of combined issue 6-7 of Weekly Shonen Jump, on sale January 7, 2023.",
+   "k": "Leader",
+   "col": "Red",
+   "of": "optcg/st-01/st01-001"
+  },
+  {
+   "c": "P-001",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/movies-events-campaigns",
+   "g": "p-001-p4",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Promo (Parallel 4)",
+   "y": 2023,
+   "m": 8,
+   "d": "Given at 7-Eleven stores in Japan from August 18 to 31, 2023, for the purchase of two fried snacks or franks.",
+   "k": "Character",
+   "col": "Red",
+   "of": "optcg/promotion-packs/p-001"
+  },
+  {
+   "c": "P-080",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/movies-events-campaigns",
+   "g": "p-080",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Promo",
+   "y": 2025,
+   "m": 3,
+   "d": "Given to visitors of BANDAI CARD GAMES Fest 24-25 World Tour.",
+   "k": "Character",
+   "col": "Red"
+  },
+  {
+   "c": "P-080",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/movies-events-campaigns",
+   "g": "p-080-p1",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Promo (Parallel)",
+   "y": 2024,
+   "m": 12,
+   "d": "Came in the 2025 MOS Burger lucky bag, sold in Japan from December 28, 2024.",
+   "k": "Character",
+   "col": "Red",
+   "of": "optcg/movies-events-campaigns/p-080"
+  },
+  {
+   "c": "OP05-060",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/movies-events-campaigns",
+   "g": "op05-060-p2",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Leader (Parallel 2)",
+   "y": 2024,
+   "m": 3,
+   "d": "Bonus card of ONE PIECE CARD GAME SOUND LOADER Volume.1.",
+   "k": "Leader",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-060"
+  },
+  {
+   "c": "OP06-118",
+   "n": "Roronoa Zoro",
+   "s": "optcg/anniversary-sets",
+   "g": "op06-118-p4",
+   "ja": "ロロノア・ゾロ",
+   "r": "Secret Rare (Parallel 4)",
+   "y": 2024,
+   "m": 12,
+   "d": "Came with the 2nd Anniversary Set, sold on Premium Bandai, shipped in December 2024.",
+   "k": "Character",
+   "col": "Green",
+   "of": "optcg/op-06/op06-118"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/anniversary-sets",
+   "g": "op05-119-p8",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Parallel 8)",
+   "y": 2025,
+   "m": 9,
+   "d": "Came with the Japanese release of the English 2nd Anniversary Set, shipped in September 2025.",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP01-001",
+   "n": "Roronoa Zoro",
+   "s": "optcg/premium-card-collection",
+   "g": "op01-001-p1",
+   "ja": "ロロノア・ゾロ",
+   "r": "Leader (Parallel)",
+   "y": 2023,
+   "m": 1,
+   "d": "Card of the Premium Card Collection 25th Edition box, sold from January 2023.",
+   "k": "Leader",
+   "col": "Red",
+   "of": "optcg/op-01/op01-001"
+  },
+  {
+   "c": "P-001",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/premium-card-collection",
+   "g": "p-001-p1",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Promo (Parallel)",
+   "y": 2023,
+   "m": 1,
+   "d": "Card of the Premium Card Collection 25th Edition box, sold from January 2023.",
+   "k": "Character",
+   "col": "Red",
+   "of": "optcg/promotion-packs/p-001"
+  },
+  {
+   "c": "P-001",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/premium-card-collection",
+   "g": "p-001-p3",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Promo (Parallel 3)",
+   "y": 2024,
+   "m": 3,
+   "d": "Card of the Premium Card Collection BANDAI CARD GAMES Fest 23-24 Edition box, sold from March 2024.",
+   "k": "Character",
+   "col": "Red",
+   "of": "optcg/promotion-packs/p-001"
+  },
+  {
+   "c": "1",
+   "n": "Showa Note Pencil Boards",
+   "s": "showa-note-pencil-boards/part-2",
+   "g": "1",
+   "r": "Normal"
+  },
+  {
+   "c": "1",
+   "n": "Luffy, Zoro, Usopp & Nami",
+   "s": "animetopia-pencil-boards/1999",
+   "g": "1"
+  },
+  {
+   "c": "1",
+   "n": "Luffy, Zoro, Nami, Usopp & Sanji",
+   "s": "animetopia-pencil-boards/2000",
+   "g": "1"
+  },
+  {
+   "c": "1",
+   "n": "Monkey D. Luffy",
+   "s": "animetopia-pencil-boards/2001",
+   "g": "1"
+  },
+  {
+   "c": "13",
+   "n": "Panini One Piece",
+   "s": "panini/epic-journey",
+   "g": "13",
+   "r": "Metal"
+  },
+  {
+   "c": "14",
+   "n": "Panini One Piece",
+   "s": "panini/epic-journey",
+   "g": "14",
+   "r": "Metal"
+  }
+ ]
+}

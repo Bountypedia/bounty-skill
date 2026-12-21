@@ -1,0 +1,580 @@
+{
+  "name": "Grading tiers for trading cards: PSA, CGC, BGS, TAG, ARS",
+  "used_by": "skills/bounty-grade/scripts/grade.py",
+  "checked": "2026-12-21",
+  "stale_after_days": 30,
+  "how_to_read": "Each tier row carries its own source URL, the date it was checked and a status. status 'primary' = the figure was read on the grader's own page. status 'third-party' = the figure comes from another site that reports the grader's page; the grader's own page could not be read by a script (HTTP 403) or was not read. Prices are per card, before shipping, insurance, membership discounts and tax. Turnaround is the grader's estimate in business days, never a promise. 'membership' true or 'min_cards' above 1 marks a tier with conditions: grade.py never picks such a tier by itself. 'requires' is free text shown to the user.",
+  "warning": "Verify on the grader's own page before submitting. PSA, Beckett and TAG changed tiers, prices and pauses several times in 2026.",
+  "edit_me": "This file is meant to be edited. Change a price, set 'checked' to the day you read the grader's page and set 'status' to 'primary'.",
+  "graders": {
+    "psa": {
+      "name": "PSA",
+      "full_name": "Professional Sports Authenticator",
+      "region": "US",
+      "currency": "USD",
+      "top_grade": "PSA 10",
+      "pricing_page": "https://www.psacard.com/services/tradingcardgrading",
+      "over_cap_rule": "A card worth more than a level's insured-value cap needs a higher level (Rotowire, read 2026-12-21). grade.py bills each outcome at the cheapest level on file whose cap covers that outcome's value.",
+      "over_cap_source": "https://www.rotowire.com/article/psa-grading-cost-150804",
+      "notes": [
+        "PSA's own pages (psacard.com/services/tradingcardgrading and /info/submission-updates) returned HTTP 403 to a scripted read on 2026-12-21. Every PSA row below is third-party. Cross-check on PSA's page.",
+        "The cap is the maximum insured value per card. The declared value is your estimate of the card's value after grading.",
+        "Above 10,000 USD the source mentions higher levels (one at 999 USD, and a top level starting at 9,999 USD for items insured up to 350,000 USD) without details. They are not on file here.",
+        "PSA's cheapest level went from 21.99 USD (before February 2026) to 24.99 USD, then 31.99 USD when Bulk reopened on 2026-12-01 (third-party report: https://www.sportscollectorsdaily.com/psa-reopens-value-bulk-grading-service-with-new-pricing-submission-limits/ , search snippet only)."
+      ],
+      "tiers": [
+        {
+          "id": "bulk",
+          "name": "Bulk",
+          "price": "31.99",
+          "max_value": "500",
+          "turnaround_business_days": [
+            90,
+            110
+          ],
+          "min_cards": 15,
+          "requires": "Collectors Club membership; 15 cards minimum per submission, 50 per month maximum",
+          "availability": "open",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://www.rotowire.com/article/psa-grading-cost-150804",
+          "source_note": "Rotowire, price data from PSA's pricing page as of 2026-12-10, article updated 2026-12-16",
+          "notes": [
+            "Reported reopened on 2026-12-01 after a pause (third-party, search snippet)."
+          ],
+          "membership": true
+        },
+        {
+          "id": "value",
+          "name": "Value",
+          "price": "39.99",
+          "max_value": "500",
+          "turnaround_business_days": [
+            75,
+            85
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://www.rotowire.com/article/psa-grading-cost-150804",
+          "source_note": "Rotowire, price data from PSA's pricing page as of 2026-12-10, article updated 2026-12-16",
+          "notes": [
+            "Reopened on 2026-10-29 after a pause. Earlier prices: 27.99 USD, then 32.99 USD from February 2026.",
+            "Conflict on turnaround: Rotowire says 75 to 85 business days, another third-party report says 90 to 100 (https://www.sportscollectorsdaily.com/psa-reopens-value-grading-at-39-99-cuts-standard-and-priority-turnaround-estimates/ , search snippet only)."
+          ],
+          "membership": false
+        },
+        {
+          "id": "standard",
+          "name": "Standard",
+          "price": "59.99",
+          "max_value": "1000",
+          "turnaround_business_days": [
+            60,
+            70
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://www.rotowire.com/article/psa-grading-cost-150804",
+          "source_note": "Rotowire, price data from PSA's pricing page as of 2026-12-10, article updated 2026-12-16",
+          "notes": [
+            "Introduced on 2026-09-14."
+          ],
+          "membership": false
+        },
+        {
+          "id": "priority",
+          "name": "Priority",
+          "price": "79.99",
+          "max_value": "1500",
+          "turnaround_business_days": [
+            40,
+            50
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://www.rotowire.com/article/psa-grading-cost-150804",
+          "source_note": "Rotowire, price data from PSA's pricing page as of 2026-12-10, article updated 2026-12-16",
+          "notes": [
+            "Formerly called Regular."
+          ],
+          "membership": false
+        },
+        {
+          "id": "express",
+          "name": "Express",
+          "price": "199",
+          "max_value": "2500",
+          "turnaround_business_days": [
+            20,
+            30
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://www.rotowire.com/article/psa-grading-cost-150804",
+          "source_note": "Rotowire, price data from PSA's pricing page as of 2026-12-10, article updated 2026-12-16",
+          "notes": [
+            "Conflict on price: Rotowire says 199 USD, other third-party sites say 149 USD or 175 USD. The higher figure is used here."
+          ],
+          "membership": false
+        },
+        {
+          "id": "super-express",
+          "name": "Super Express",
+          "price": "349",
+          "max_value": "5000",
+          "turnaround_business_days": [
+            10,
+            15
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://www.rotowire.com/article/psa-grading-cost-150804",
+          "source_note": "Rotowire, price data from PSA's pricing page as of 2026-12-10, article updated 2026-12-16",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "premier",
+          "name": "Premier",
+          "price": "599",
+          "max_value": "10000",
+          "turnaround_business_days": [
+            7,
+            10
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://www.rotowire.com/article/psa-grading-cost-150804",
+          "source_note": "Rotowire, price data from PSA's pricing page as of 2026-12-10, article updated 2026-12-16",
+          "notes": [
+            "Formerly called Walk-Through. Highest level on file: a card worth more than 10,000 USD needs a level that is not in this table."
+          ],
+          "membership": false
+        }
+      ]
+    },
+    "cgc": {
+      "name": "CGC",
+      "full_name": "CGC Cards (Certified Guaranty Company)",
+      "region": "US",
+      "currency": "USD",
+      "top_grade": "CGC Pristine 10 (Gem Mint 10 below it)",
+      "pricing_page": "https://www.cgccards.com/submit/services-fees/cgc-grading/",
+      "over_cap_rule": "CGC's page says that when CGC judges the fair market value to be higher than the declared value, 'CGC will move the collectible to the appropriate higher tier' and the submitter pays the difference (read 2026-12-21).",
+      "over_cap_source": "https://www.cgccards.com/submit/services-fees/cgc-grading/",
+      "notes": [
+        "Rows read on CGC's own fee page on 2026-12-21 (direct submissions to CGC Cards in the United States). The page shows no effective date. Turnaround is in working days and CGC states it is not guaranteed.",
+        "Members save 10% (Associate, Premium) or 20% (Elite) on grading fees according to the same page. Not applied here.",
+        "The Bulk and Economy prices (17 and 20 USD) were announced on 2026-03-10, effective 2026-03-24, US only: https://www.cgcgrading.com/news/articles/cgc-updates-bulk-economy-tiers-39EPnFbgfEFcl9dg16hFnr/",
+        "Conflict noted in the research: third-party sites gave Bulk about 120 to 150 days where CGC's page says 140, and one CGC news item gave WalkThrough at 300 USD from 2026-01-06 (https://www.cgccards.com/news/article/14659/cgc-price-updates-2026/ , search snippet), which matches the fee page."
+      ],
+      "tiers": [
+        {
+          "id": "bulk",
+          "name": "Bulk",
+          "price": "17",
+          "max_value": "500",
+          "turnaround_business_days": [
+            140,
+            140
+          ],
+          "min_cards": 25,
+          "requires": "25 cards minimum per submission",
+          "availability": "open",
+          "status": "primary",
+          "checked": "2026-12-21",
+          "source": "https://www.cgccards.com/submit/services-fees/cgc-grading/",
+          "source_note": "CGC Cards fee page, US direct submissions",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "economy",
+          "name": "Economy",
+          "price": "20",
+          "max_value": "1000",
+          "turnaround_business_days": [
+            90,
+            90
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "primary",
+          "checked": "2026-12-21",
+          "source": "https://www.cgccards.com/submit/services-fees/cgc-grading/",
+          "source_note": "CGC Cards fee page, US direct submissions",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "standard",
+          "name": "Standard",
+          "price": "55",
+          "max_value": "3000",
+          "turnaround_business_days": [
+            10,
+            10
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "primary",
+          "checked": "2026-12-21",
+          "source": "https://www.cgccards.com/submit/services-fees/cgc-grading/",
+          "source_note": "CGC Cards fee page, US direct submissions",
+          "notes": [
+            "The research note had this row as third-party and unconfirmed (55 USD, 3,000 USD cap). CGC's page confirmed both on 2026-12-21."
+          ],
+          "membership": false
+        },
+        {
+          "id": "express",
+          "name": "Express",
+          "price": "100",
+          "max_value": "10000",
+          "turnaround_business_days": [
+            5,
+            5
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "primary",
+          "checked": "2026-12-21",
+          "source": "https://www.cgccards.com/submit/services-fees/cgc-grading/",
+          "source_note": "CGC Cards fee page, US direct submissions",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "walkthrough",
+          "name": "WalkThrough",
+          "price": "300",
+          "max_value": "100000",
+          "turnaround_business_days": [
+            2,
+            2
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "primary",
+          "checked": "2026-12-21",
+          "source": "https://www.cgccards.com/submit/services-fees/cgc-grading/",
+          "source_note": "CGC Cards fee page, US direct submissions",
+          "notes": [
+            "Above 100,000 USD CGC lists an Unlimited Value tier at 300 USD plus 1% of fair market value. It is not on file as a tier because its price is not flat."
+          ],
+          "membership": false
+        }
+      ]
+    },
+    "bgs": {
+      "name": "BGS",
+      "full_name": "Beckett Grading Services",
+      "region": "US",
+      "currency": "USD",
+      "top_grade": "BGS 10 Pristine (Black Label when all four subgrades are 10)",
+      "pricing_page": "https://www.beckett.com/grading",
+      "over_cap_rule": "No published cap found. grade.py cannot check the declared value for BGS.",
+      "over_cap_source": null,
+      "notes": [
+        "beckett.com pages returned HTTP 403 to a scripted read on 2026-12-21. Every BGS row is third-party.",
+        "Availability is conflicting. Base and Standard were reported paused on 2026-08-05 and expected to reopen on 2026-09-15. A third-party guide updated 2026-11-28 lists Base, Standard and Priority as sold out online and Express as accepting submissions (https://cardgrade.io/blog/beckett-bgs-card-grading-guide , read 2026-12-21). Check Beckett's page before counting on any tier.",
+        "Conflict on caps: one third-party guide says Beckett publishes no maximum card value per tier; another lists 500 / 1,000 / 5,000 / 10,000 USD for Base / Standard / Express / Priority, and a third page of the same site lists Express and Priority as unlimited. No cap is stored here.",
+        "Conflict on subgrades: Base without subgrades is 14.95 USD and 17.95 USD with them; one source says the other tiers include subgrades, another says all tiers now include them.",
+        "Conflict on turnaround: Base is given as 75+ business days in one source and 90+ in another; Priority as 5 business days in one and 2 to 3 in another."
+      ],
+      "tiers": [
+        {
+          "id": "base",
+          "name": "Base (no subgrades)",
+          "price": "14.95",
+          "max_value": null,
+          "turnaround_business_days": [
+            75,
+            90
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "conflicting",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://cardgrade.io/blog/bgs-grading-cost-breakdown",
+          "source_note": "third-party guides (cardgrade.io, thepricer.org); price seen in search results on 2026-12-21, Beckett's page not read",
+          "notes": [
+            "Turnaround '75+' or '90+' business days depending on the source: stored as 75 to 90, the real wait can be longer."
+          ],
+          "membership": false
+        },
+        {
+          "id": "base-subgrades",
+          "name": "Base (with subgrades)",
+          "price": "17.95",
+          "max_value": null,
+          "turnaround_business_days": [
+            75,
+            90
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "conflicting",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://cardgrade.io/blog/bgs-grading-cost-breakdown",
+          "source_note": "third-party guides (cardgrade.io, thepricer.org); price seen in search results on 2026-12-21, Beckett's page not read",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "standard",
+          "name": "Standard",
+          "price": "34.95",
+          "max_value": null,
+          "turnaround_business_days": [
+            45,
+            45
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "conflicting",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://cardgrade.io/blog/bgs-grading-cost-breakdown",
+          "source_note": "third-party guides (cardgrade.io, thepricer.org); price seen in search results on 2026-12-21, Beckett's page not read",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "express",
+          "name": "Express",
+          "price": "79.95",
+          "max_value": null,
+          "turnaround_business_days": [
+            15,
+            15
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://cardgrade.io/blog/bgs-grading-cost-breakdown",
+          "source_note": "third-party guides (cardgrade.io, thepricer.org); price seen in search results on 2026-12-21, Beckett's page not read",
+          "notes": [
+            "Listed as accepting submissions on 2026-11-28 by a third-party guide."
+          ],
+          "membership": false
+        },
+        {
+          "id": "priority",
+          "name": "Priority",
+          "price": "124.95",
+          "max_value": null,
+          "turnaround_business_days": [
+            5,
+            5
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "conflicting",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://cardgrade.io/blog/bgs-grading-cost-breakdown",
+          "source_note": "third-party guides (cardgrade.io, thepricer.org); price seen in search results on 2026-12-21, Beckett's page not read",
+          "notes": [],
+          "membership": false
+        }
+      ]
+    },
+    "tag": {
+      "name": "TAG",
+      "full_name": "TAG Grading (Technical Authentication and Grading)",
+      "region": "US",
+      "currency": "USD",
+      "top_grade": "TAG Pristine 10 (Gem Mint 10 below it)",
+      "pricing_page": "https://taggrading.com/pages/pricing",
+      "over_cap_rule": "TAG's help page gives an insured-value limit per tier and does not say what happens above it. grade.py treats the limit like a cap and bills the tier that covers the value (assumption).",
+      "over_cap_source": "https://help.taggrading.com/en/articles/10692075-what-happened-to-standard-and-priority-grading",
+      "notes": [
+        "Tiers, turnaround and insured-value limits read on TAG's help page dated 2026-10-21 (read again on 2026-12-21). That page gives no price for Value and Base: those two prices are third-party.",
+        "TAG's pricing page (taggrading.com/pages/pricing) was not read."
+      ],
+      "tiers": [
+        {
+          "id": "value",
+          "name": "Value",
+          "price": "29.95",
+          "max_value": "250",
+          "turnaround_business_days": [
+            90,
+            90
+          ],
+          "min_cards": 10,
+          "requires": "10 cards minimum per order",
+          "availability": "open",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://help.taggrading.com/en/articles/10692075-what-happened-to-standard-and-priority-grading",
+          "source_note": "cap, turnaround and minimum read on TAG's help page (dated 2026-10-21); the 29.95 USD price is third-party and not on that page",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "base",
+          "name": "Base",
+          "price": "39.95",
+          "max_value": "500",
+          "turnaround_business_days": [
+            60,
+            60
+          ],
+          "min_cards": 5,
+          "requires": "5 cards minimum per order",
+          "availability": "open",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://help.taggrading.com/en/articles/10692075-what-happened-to-standard-and-priority-grading",
+          "source_note": "cap, turnaround and minimum read on TAG's help page (dated 2026-10-21); the 39.95 USD price is third-party and not on that page",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "standard",
+          "name": "Standard",
+          "price": "59.95",
+          "max_value": "1000",
+          "turnaround_business_days": [
+            45,
+            45
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "primary",
+          "checked": "2026-12-21",
+          "source": "https://help.taggrading.com/en/articles/10692075-what-happened-to-standard-and-priority-grading",
+          "source_note": "TAG help page dated 2026-10-21",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "priority",
+          "name": "Priority",
+          "price": "79.95",
+          "max_value": "1500",
+          "turnaround_business_days": [
+            30,
+            30
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "primary",
+          "checked": "2026-12-21",
+          "source": "https://help.taggrading.com/en/articles/10692075-what-happened-to-standard-and-priority-grading",
+          "source_note": "TAG help page dated 2026-10-21",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "express",
+          "name": "Express",
+          "price": "149.95",
+          "max_value": "2500",
+          "turnaround_business_days": [
+            10,
+            10
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "primary",
+          "checked": "2026-12-21",
+          "source": "https://help.taggrading.com/en/articles/10692075-what-happened-to-standard-and-priority-grading",
+          "source_note": "TAG help page dated 2026-10-21",
+          "notes": [],
+          "membership": false
+        },
+        {
+          "id": "premier",
+          "name": "Premier",
+          "price": "299.95",
+          "max_value": "5000",
+          "turnaround_business_days": [
+            3,
+            5
+          ],
+          "min_cards": 1,
+          "requires": null,
+          "availability": "open",
+          "status": "primary",
+          "checked": "2026-12-21",
+          "source": "https://help.taggrading.com/en/articles/10692075-what-happened-to-standard-and-priority-grading",
+          "source_note": "TAG help page dated 2026-10-21",
+          "notes": [
+            "Highest tier on file: a card worth more than 5,000 USD needs a quote from TAG."
+          ],
+          "membership": false
+        }
+      ]
+    },
+    "ars": {
+      "name": "ARS",
+      "full_name": "ARS Grading (Japan)",
+      "region": "JP",
+      "currency": "JPY",
+      "top_grade": "top ARS grade (scale not on file)",
+      "pricing_page": "https://ars-grading.com",
+      "over_cap_rule": "The third-party source gives 30,000 yen as the declared value covered by the minimum price. What ARS charges above it was not read.",
+      "over_cap_source": "https://price-base.com/useful/?p=318812",
+      "notes": [
+        "Residents of Japan only (third-party). A buyer abroad needs a contact in Japan or a forwarding service that accepts graded submissions.",
+        "Standard and Express applications were reported suspended as of 2026-12-03, with the next window around January 2027 (third-party).",
+        "Credit-card payment reported available since 2026-11-15 (third-party).",
+        "The official site ars-grading.com was not read. Every figure is third-party.",
+        "All amounts are in yen. Do not mix with USD inputs."
+      ],
+      "tiers": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "price": "3850",
+          "max_value": "30000",
+          "turnaround_business_days": null,
+          "min_cards": 1,
+          "requires": "Resident of Japan",
+          "availability": "suspended",
+          "status": "third-party",
+          "checked": "2026-12-21",
+          "source": "https://price-base.com/useful/?p=318812",
+          "source_note": "price-base.com article; 3,850 yen including tax is the minimum price, for cards declared up to 30,000 yen",
+          "notes": [
+            "Turnaround not on file.",
+            "Applications suspended as of 2026-12-03, next window expected around January 2027."
+          ],
+          "membership": false
+        }
+      ]
+    }
+  }
+}

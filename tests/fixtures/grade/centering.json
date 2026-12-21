@@ -1,0 +1,335 @@
+{
+  "name": "Published centering limits per grade: PSA, CGC, BGS, TAG",
+  "used_by": "skills/bounty-grade/scripts/grade.py",
+  "checked": "2026-12-21",
+  "stale_after_days": 180,
+  "attribution": "PSA grades 10 to 5 and CGC grades 10, 9, 8 and 7 are adapted from Jakeschincariol/card-skill, MIT (card-grade/standards.json, checked 2026-12-02 by its author). They were re-checked on 2026-12-21 against the sources listed per grader, and extended here with PSA 4 to 1.5, the CGC wording read on CGC's own page, BGS and TAG.",
+  "attribution_short": "PSA and CGC rows adapted from Jakeschincariol/card-skill, MIT; re-checked 2026-12-21 and extended (BGS, TAG).",
+  "how_to_read": "A limit is the largest share the wider border may take on one axis, in percent. 55 means 55/45. 'front' and 'back' apply to the worse of the two axes (left/right and top/bottom). 'front_other' appears only where the grader states the two axes separately (BGS '50/50 one way, 55/45 the other'): it is the limit for the better axis. null = the grader states no figure.",
+  "tolerance_points": "0.5",
+  "tolerance_note": "A measured ratio passes a limit when it is under the limit plus 0.5 point (50.4/49.6 reads as 50/50, 55.5/44.5 does not read as 55/45). This rounding is the tool's convention. Graders publish no rounding rule, and PSA, CGC and TAG write 'approximately'.",
+  "on_the_line_points": "1.0",
+  "scope_note": "Centering sets a ceiling. Corners, edges and surface are judged separately and can only lower the grade. A grader can also be stricter or more lenient than its published figure. Only the grader grades.",
+  "graders": {
+    "psa": {
+      "name": "PSA",
+      "status": "third-party",
+      "checked": "2026-12-21",
+      "primary_page": "https://www.psacard.com/gradingstandards",
+      "sources": [
+        "https://blakecrosley.com/blog/how-card-centering-is-judged",
+        "https://www.cardcenteringcalculator.com/articles/psa-centering-standards"
+      ],
+      "how_checked": "PSA's own page returns HTTP 403 to a scripted read. Figures read on 2026-12-21 from two third-party pages that both report psacard.com/gradingstandards (one dated 2026-10-05, which read PSA's page on 2026-10-04; one dated 2026-08-22). The two agree on every row.",
+      "notes": [
+        "PSA's wording is 'approximately' for grades 10, 9, 8, 7 and 1.5.",
+        "Conflict: one vendor guide dated 2026-08-03 gives the PSA 7 back limit as 95/5 (https://pregradecards.com/blog/card-centering-guide-2026-psa-bgs-cgc-centering-requirements). The two sources above say 90/10, which is stored here.",
+        "Vendor blogs say the front limit for a 10 was 60/40 before 2025 and 55/45 since. Not confirmed on PSA's page.",
+        "PSA 1 (Poor) has no centering sentence. Half grades have no centering figure of their own."
+      ],
+      "grades": [
+        {
+          "grade": "10",
+          "label": "PSA 10 Gem Mint",
+          "front": 55,
+          "back": 75,
+          "approximate": true
+        },
+        {
+          "grade": "9",
+          "label": "PSA 9 Mint",
+          "front": 60,
+          "back": 90,
+          "approximate": true
+        },
+        {
+          "grade": "8",
+          "label": "PSA 8 NM-MT",
+          "front": 65,
+          "back": 90,
+          "approximate": true
+        },
+        {
+          "grade": "7",
+          "label": "PSA 7 NM",
+          "front": 70,
+          "back": 90,
+          "approximate": true
+        },
+        {
+          "grade": "6",
+          "label": "PSA 6 EX-MT",
+          "front": 80,
+          "back": 90,
+          "approximate": false
+        },
+        {
+          "grade": "5",
+          "label": "PSA 5 EX",
+          "front": 85,
+          "back": 90,
+          "approximate": false
+        },
+        {
+          "grade": "4",
+          "label": "PSA 4 VG-EX",
+          "front": 85,
+          "back": 90,
+          "approximate": false
+        },
+        {
+          "grade": "3",
+          "label": "PSA 3 VG",
+          "front": 90,
+          "back": 90,
+          "approximate": false
+        },
+        {
+          "grade": "2",
+          "label": "PSA 2 Good",
+          "front": 90,
+          "back": 90,
+          "approximate": false
+        },
+        {
+          "grade": "1.5",
+          "label": "PSA 1.5 Fair",
+          "front": 90,
+          "back": 90,
+          "approximate": true
+        }
+      ]
+    },
+    "cgc": {
+      "name": "CGC",
+      "status": "primary",
+      "checked": "2026-12-21",
+      "primary_page": "https://www.cgccards.com/card-grading/grading-scale/",
+      "sources": [
+        "https://www.cgccards.com/card-grading/grading-scale/"
+      ],
+      "how_checked": "Read on CGC's own grading scale page on 2026-12-21. The page shows no date.",
+      "notes": [
+        "CGC writes the ratios for grades 9 and below as 'For sports and non-sports cards'. The page gives no separate ratio for trading card games. The 9-and-below rows are stored as a guide for TCG cards and flagged tcg_stated false.",
+        "Pristine 10: 'The centering is 50/50'. No back figure is stated.",
+        "Gem Mint 10: 'Centering is not to exceed approximately 55/45, and reverse centering is not to exceed 75/25'. Not limited to a card type.",
+        "A back figure is stated only for Gem Mint 10 and Mint 9. Grades 9.5, 8.5, 6.5, 5.5, 5 and 4 have no centering figure."
+      ],
+      "grades": [
+        {
+          "grade": "Pristine 10",
+          "label": "CGC Pristine 10",
+          "front": 50,
+          "back": null,
+          "approximate": false,
+          "tcg_stated": true
+        },
+        {
+          "grade": "Gem Mint 10",
+          "label": "CGC Gem Mint 10",
+          "front": 55,
+          "back": 75,
+          "approximate": true,
+          "tcg_stated": true
+        },
+        {
+          "grade": "9",
+          "label": "CGC 9 Mint",
+          "front": 60,
+          "back": 90,
+          "approximate": false,
+          "tcg_stated": false
+        },
+        {
+          "grade": "8",
+          "label": "CGC 8 NM/Mint",
+          "front": 65,
+          "back": null,
+          "approximate": false,
+          "tcg_stated": false
+        },
+        {
+          "grade": "7",
+          "label": "CGC 7 Near Mint",
+          "front": 70,
+          "back": null,
+          "approximate": false,
+          "tcg_stated": false
+        },
+        {
+          "grade": "6",
+          "label": "CGC 6 Ex/NM",
+          "front": 75,
+          "back": null,
+          "approximate": false,
+          "tcg_stated": false
+        },
+        {
+          "grade": "4.5",
+          "label": "CGC 4.5 VG/Ex+",
+          "front": 85,
+          "back": null,
+          "approximate": false,
+          "tcg_stated": false
+        },
+        {
+          "grade": "3.5",
+          "label": "CGC 3.5 Very Good+",
+          "front": 90,
+          "back": null,
+          "approximate": false,
+          "tcg_stated": true
+        }
+      ]
+    },
+    "bgs": {
+      "name": "BGS",
+      "status": "third-party",
+      "checked": "2026-12-21",
+      "primary_page": "https://www.beckett.com/grading/scale",
+      "sources": [
+        "https://blakecrosley.com/blog/how-card-centering-is-judged"
+      ],
+      "how_checked": "beckett.com returned HTTP 403 to a scripted read on 2026-12-21. Figures come from one third-party page dated 2026-10-05, which quotes an archived copy of beckett.com/grading/scale dated 2026-05-03. Beckett's live page may differ.",
+      "notes": [
+        "These are the limits of the BGS centering subgrade. The final BGS grade also depends on the corners, edges and surface subgrades.",
+        "Conflict: a vendor guide dated 2026-08-03 prints looser BGS figures (10 = 50/50 to 55/45 front and 55/45 back, 9.5 = 55/45 and 60/40, 9 = 60/40 and 65/35, 8.5 = 65/35 and 70/30, 8 = 70/30 and 75/25) with no source for them (https://pregradecards.com/blog/card-centering-guide-2026-psa-bgs-cgc-centering-requirements). The stricter table quoted from Beckett's archived page is stored here.",
+        "The source lists no figure for the half grades under 9.5 (8.5, 7.5, 6.5 and so on). They are left out.",
+        "Back limits of 100/0 (grades 4, 3 and 2) mean any centering passes."
+      ],
+      "grades": [
+        {
+          "grade": "10",
+          "label": "BGS 10 Pristine (centering subgrade)",
+          "front": 50,
+          "front_other": 50,
+          "back": 60,
+          "approximate": false
+        },
+        {
+          "grade": "9.5",
+          "label": "BGS 9.5 Gem Mint (centering subgrade)",
+          "front": 55,
+          "front_other": 50,
+          "back": 60,
+          "approximate": false
+        },
+        {
+          "grade": "9",
+          "label": "BGS 9 Mint (centering subgrade)",
+          "front": 55,
+          "front_other": 55,
+          "back": 70,
+          "approximate": false
+        },
+        {
+          "grade": "8",
+          "label": "BGS 8 NM-MT (centering subgrade)",
+          "front": 60,
+          "front_other": 60,
+          "back": 80,
+          "approximate": false
+        },
+        {
+          "grade": "7",
+          "label": "BGS 7 Near Mint (centering subgrade)",
+          "front": 65,
+          "front_other": 65,
+          "back": 90,
+          "approximate": false
+        },
+        {
+          "grade": "6",
+          "label": "BGS 6 Excellent Mint (centering subgrade)",
+          "front": 70,
+          "front_other": 70,
+          "back": 95,
+          "approximate": false
+        },
+        {
+          "grade": "5",
+          "label": "BGS 5 Excellent (centering subgrade)",
+          "front": 75,
+          "front_other": 75,
+          "back": 95,
+          "approximate": false
+        },
+        {
+          "grade": "4",
+          "label": "BGS 4 VG/Excellent (centering subgrade)",
+          "front": 80,
+          "front_other": 80,
+          "back": 100,
+          "approximate": false
+        },
+        {
+          "grade": "3",
+          "label": "BGS 3 Very Good (centering subgrade)",
+          "front": 85,
+          "front_other": 85,
+          "back": 100,
+          "approximate": false
+        },
+        {
+          "grade": "2",
+          "label": "BGS 2 Good (centering subgrade)",
+          "front": 90,
+          "front_other": 90,
+          "back": 100,
+          "approximate": false
+        }
+      ]
+    },
+    "tag": {
+      "name": "TAG",
+      "status": "third-party",
+      "checked": "2026-12-21",
+      "primary_page": "https://taggrading.com/pages/rubric",
+      "sources": [
+        "https://blakecrosley.com/blog/how-card-centering-is-judged"
+      ],
+      "how_checked": "Figures come from one third-party page dated 2026-10-05, which read taggrading.com/pages/rubric on 2026-10-04. On 2026-12-21 that address redirected to taggrading.com/pages/scale, which shows score ranges and no centering ratio. Not confirmed on TAG's site.",
+      "notes": [
+        "TAG writes every ratio with '~'. The back limits stored here are the ones the source gives for trading cards; TAG's sports-card back limits are looser.",
+        "TAG grades from a machine scan on a 1,000-point score. Below grade 8 the source says the front limit moves by 2.5 points per half grade. Those rows are left out."
+      ],
+      "grades": [
+        {
+          "grade": "Pristine 10",
+          "label": "TAG Pristine 10",
+          "front": 51,
+          "back": 52,
+          "approximate": true
+        },
+        {
+          "grade": "Gem Mint 10",
+          "label": "TAG Gem Mint 10",
+          "front": 55,
+          "back": 65,
+          "approximate": true
+        },
+        {
+          "grade": "9",
+          "label": "TAG 9 Mint",
+          "front": 60,
+          "back": 75,
+          "approximate": true
+        },
+        {
+          "grade": "8.5",
+          "label": "TAG 8.5 NM-MT+",
+          "front": 62.5,
+          "back": 85,
+          "approximate": true
+        },
+        {
+          "grade": "8",
+          "label": "TAG 8 NM-MT",
+          "front": 65,
+          "back": 95,
+          "approximate": true
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+Fixture for tests/test_id.py (skill bounty, tool cardid.py).
+
+cards-index.json
+  What   64 cards, 32 sets and 8 lines cut from the Bountypedia card index
+         (skills/bounty/data/cards-index.json of this repository, "generated": "2026-12-21").
+         Same shape as the real file. Card, set and line records are copied as they are.
+         Only "note" and "counts" were rewritten to describe the cut.
+  When   Cut on 2026-12-21. No network request was made: the source is the local file.
+  Why these cards
+         OP05-119 (10 versions), OP01-120 (7), P-001 (6), ST01-012 (8), EB01-006 (6),
+         PRB01-001 (2): the modern codes named in the skill, every version of each.
+         P-014 (4): versions that carry no "of" link in the index.
+         P-081 (3): versions whose plain base print is not in the index.
+         OP16-042 (2): a Treasure Rare parallel. OP02-112: a name with an accent.
+         C-A2: the Hyper Battle promo Zoro. C10 and C-10: two spellings, two collections.
+         C01 and C001: must not be merged by zero padding. C05 and RC-01: a reprint under
+         another code. "11" five times in three collections: a duplicated vintage code.
+         C167: a vintage name with an accent. S01 and S-01: same key, two collections.
+  Note   The "n" of each set is the real card count of the set, not the count in this file.
+
+The card facts (code, name, set, rarity, distribution) come from bountypedia.com.
+No image and no price is stored here.

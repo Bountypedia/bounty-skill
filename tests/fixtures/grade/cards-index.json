@@ -1,0 +1,186 @@
+{
+ "name": "Bountypedia card index",
+ "source": "https://bountypedia.com",
+ "generated": "2026-12-21",
+ "note": "Fixture: 11 rows cut from data/cards-index.json (OP05-119, all versions, and C-A2).",
+ "counts": {
+  "cards": 11,
+  "sets": 6,
+  "lines": 2
+ },
+ "lines": {
+  "hyper-battle": {
+   "name": "Carddass Hyper Battle",
+   "era": "vintage",
+   "publisher": "Bandai"
+  },
+  "optcg": {
+   "name": "One Piece Card Game",
+   "era": "modern",
+   "publisher": "Bandai"
+  }
+ },
+ "sets": {
+  "hyper-battle/promos": {
+   "name": "Promotional Cards",
+   "kind": "promo",
+   "n": 29
+  },
+  "optcg/op-05": {
+   "name": "OP-05 Awakening of the New Era",
+   "kind": "booster",
+   "y": 2023,
+   "m": 8,
+   "n": 154
+  },
+  "optcg/prb-01": {
+   "name": "PRB-01 One Piece Card The Best",
+   "kind": "premium-booster",
+   "y": 2024,
+   "m": 7,
+   "n": 319
+  },
+  "optcg/op-09": {
+   "name": "OP-09 Emperors in the New World",
+   "kind": "booster",
+   "y": 2024,
+   "m": 8,
+   "n": 158
+  },
+  "optcg/op-11": {
+   "name": "OP-11 A Fist of Divine Speed",
+   "kind": "booster",
+   "y": 2025,
+   "m": 3,
+   "n": 155
+  },
+  "optcg/anniversary-sets": {
+   "name": "Anniversary Sets",
+   "kind": "promo",
+   "n": 69
+  }
+ },
+ "cards": [
+  {
+   "c": "C-A2",
+   "n": "Zoro",
+   "s": "hyper-battle/promos",
+   "g": "c-a2",
+   "ja": "ゾロ",
+   "r": "Promo",
+   "d": "Included inside the Piece 2 DVD & Video Release"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-05",
+   "g": "op05-119",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare",
+   "k": "Character",
+   "col": "Purple"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-05",
+   "g": "op05-119-p1",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Parallel)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-05",
+   "g": "op05-119-p2",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Parallel 2)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/prb-01",
+   "g": "op05-119-p3",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Parallel 3)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/prb-01",
+   "g": "op05-119-r1",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Reprint)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/prb-01",
+   "g": "op05-119-r2",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Reprint 2)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-09",
+   "g": "op05-119-p5",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Special (Parallel 5)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-11",
+   "g": "op05-119-p6",
+   "ja": "モンキー・Ｄ・ルフィ",
+   "r": "Special (Parallel 6)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/op-11",
+   "g": "op05-119-p7",
+   "ja": "モンキー・Ｄ・ルフィ",
+   "r": "Special (Parallel 7)",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  },
+  {
+   "c": "OP05-119",
+   "n": "Monkey.D.Luffy",
+   "s": "optcg/anniversary-sets",
+   "g": "op05-119-p8",
+   "ja": "モンキー・D・ルフィ",
+   "r": "Secret Rare (Parallel 8)",
+   "y": 2025,
+   "m": 9,
+   "d": "Came with the Japanese release of the English 2nd Anniversary Set, shipped in September 2025.",
+   "k": "Character",
+   "col": "Purple",
+   "of": "optcg/op-05/op05-119"
+  }
+ ]
+}
