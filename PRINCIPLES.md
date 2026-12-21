@@ -24,7 +24,7 @@ The tools read, compute and draft. A person says yes to each purchase, bid, offe
 
 ## No bots, one account, store limits
 
-No CAPTCHA solving, no queue jumping, no second account, no way around a per-customer limit. On eBay the agent does not open or drive pages at all. The pack makes one person better informed. It does not make them more than one buyer.
+No CAPTCHA solving, no queue jumping, no second account, no way around a per-customer limit. The agent does not open or drive a marketplace, shop or grader page at all: not eBay, not Mercari, not Yahoo! Auctions. The pack makes one person better informed. It does not make them more than one buyer.
 
 ## Every number with its source, its kind and its date
 
@@ -32,7 +32,11 @@ No CAPTCHA solving, no queue jumping, no second account, no way around a per-cus
 
 ## Polite data access
 
-Public daily files before pages. One honest user agent, a cache on disk, a pause between requests, robots.txt respected. On a 403, a 429 or a challenge page the tool stops and says so. Marketplace pages are read by the user in their own browser, or pasted.
+Public daily files before pages. One honest user agent, a cache on disk, a pause between requests, robots.txt respected. On a 403, a 429 or a challenge page the tool stops and says so. The tools read only the sources listed in CREDITS.md, through their own reader. Marketplace pages are read by the user in their own browser, or pasted.
+
+## One update check, said and switchable
+
+The one command of the main skill asks bountypedia.com once a day whether a newer version exists. The request carries no identifier, no card and no cookie, and the answer gives a version number and nothing else. The README says exactly what is sent. `BOUNTY_UPDATE_CHECK=0` turns it off, and `--offline` never sends it.
 
 ## Referral links are labelled
 

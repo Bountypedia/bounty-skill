@@ -9,7 +9,7 @@
     {
       "name": "bounty-skill",
       "source": "./",
-      "description": "5 Claude skills for One Piece cards (ONE PIECE CARD GAME, unofficial): find the exact card, find what it really sells for, find the cheapest listing, then count the cost from Japan, the fees, the grade and the risk. Nothing is bought or sold without your yes."
+      "description": "Nine agent skills for One Piece cards (ONE PIECE CARD GAME, unofficial), for any AI agent that reads skills: find the exact card, find what it really sells for, find the cheapest listing, then count the cost from Japan, the fees, the grade and the risk, and check a sealed product, a sale, a promo card or a whole collection. Nothing is bought or sold without your yes."
     }
   ]
 }

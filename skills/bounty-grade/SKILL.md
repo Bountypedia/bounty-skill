@@ -1,8 +1,8 @@
 ---
 name: bounty-grade
-description: Decides whether a One Piece Card Game (OPTCG) card is worth grading or better sold raw. Computes the expected value of a PSA, CGC, BGS, TAG or ARS submission against selling raw now, with the grading fee by tier, the declared-value cap, the selling fee, shipping, the lock-up time, the break-even gem rate and the minimum PSA 10 price, then gives a verdict (grade, sell raw or too close to call). Also checks centering against each grader's published limits and lists grading tiers with sources and dates. Use when the user asks "should I grade this", "is it worth grading", "grade or sell raw", "PSA or BGS or CGC", "what gem rate do I need", "how much does PSA cost", "is my centering good enough for a 10", or wants to send a card to a grading company. Unofficial. Estimates only, never a promised grade.
+description: One Piece Card Game (OPTCG) grading decision. Decides whether a card is worth grading or better sold raw. Computes the expected value of a PSA, CGC, BGS, TAG or ARS submission against selling raw now, with the grading fee by tier, the declared-value cap, the selling fee, shipping, the lock-up time, the break-even gem rate and the minimum PSA 10 price, then gives a verdict (grade, sell raw or too close to call). Also checks centering against each grader's published limits and lists grading tiers with sources and dates. Use when the user asks "should I grade this", "is it worth grading", "grade or sell raw", "PSA or BGS or CGC", "what gem rate do I need", "how much does PSA cost", "is my centering good enough for a 10", or wants to send a card to a grading company. Unofficial. Estimates only, never a promised grade.
 license: MIT
-compatibility: Python 3.8+, standard library only, no network access needed
+compatibility: Python 3.8+, standard library only. No network and no cache. Needs the bounty skill in the same skills folder for the card list (the version check); without it the run goes on and says the version list was skipped.
 ---
 
 # bounty-grade: grade it or sell it raw
@@ -11,18 +11,17 @@ Answers one question with arithmetic: does sending this card to a grader leave m
 It weighs each possible grade by its chance, takes off every cost, and prints a verdict with the break-even gem rate.
 It can answer "do not grade". Most cards do not clear the grading fee.
 
-The tool is `scripts/grade.py`. It makes no network request. Prices and gem rates come from the user. Fees and centering limits come from two dated tables in `references/`.
+The tool is `<skill>/scripts/grade.py`. It makes no network request and writes no file. Prices and gem rates come from the user. Fees and centering limits come from two dated tables in `references/`.
 
 ## Commands
 
-Run from this skill's folder. Use `python3` where `python` is absent. Add `--json` to any command for machine output.
+`<skill>` stands for the folder that holds this SKILL.md. Call the script by its full path, `<skill>/scripts/grade.py`, with the real folder in place of `<skill>` and the whole path in quotes. Stay in the user's folder and do not change directory: the script finds its own data, and file arguments (`--refs DIR`) are read from the user's folder. Use python3; if that command does not exist (usual on Windows), use python or py -3.
+Write each command on one line. Add `--json` to any command for machine output.
 
 **1. Expected value and verdict**
 
 ```
-python scripts/grade.py ev --card "OP05-119 Luffy manga, English" \
-  --raw 800 --p10 0.55 --v10 16200 --p9 0.35 --v9 2500 --p8 0.10 --v8 900 \
-  --grader psa --tier value --n-raw 12 --n10 7 --n9 4 --as-of 2026-12-20
+python3 "<skill>/scripts/grade.py" ev --card "OP05-119 Luffy manga, English" --raw 800 --p10 0.55 --v10 16200 --p9 0.35 --v9 2500 --p8 0.10 --v8 900 --grader psa --tier value --n-raw 12 --n10 7 --n9 4 --as-of 2026-12-20
 ```
 
 Real output, shortened:
@@ -51,7 +50,7 @@ One currency per run, the grader's: USD for PSA, CGC, BGS and TAG, JPY for ARS. 
 **2. Gem rate needed**
 
 ```
-python scripts/grade.py breakeven --raw 60 --v10 140 --v9 55 --grader psa --tier value --ship 8
+python3 "<skill>/scripts/grade.py" breakeven --raw 60 --v10 140 --v9 55 --grader psa --tier value --ship 8
 ```
 
 Prints the chance of a 10 at which grading equals selling raw (71.0% in this example), and a ladder of the difference at each chance from 10% to 100%.
@@ -59,7 +58,7 @@ Prints the chance of a 10 at which grading equals selling raw (71.0% in this exa
 **3. Centering**
 
 ```
-python scripts/grade.py centering --front 2.1 1.8 2.6 2.4 --back 2.9 1.6 2.3 2.2 --precision 0.1
+python3 "<skill>/scripts/grade.py" centering --front 2.1 1.8 2.6 2.4 --back 2.9 1.6 2.3 2.2 --precision 0.1
 ```
 
 Four border widths per side: left, right, top, bottom, in any unit (mm or pixels). Prints the ratios and the highest grade the published limits of PSA, CGC, BGS and TAG allow, with "on the line" notes and the range given your measuring error.
@@ -67,8 +66,8 @@ Four border widths per side: left, right, top, bottom, in any unit (mm or pixels
 **4. Grading tiers**
 
 ```
-python scripts/grade.py tiers --grader psa --value 1500
-python scripts/grade.py tiers
+python3 "<skill>/scripts/grade.py" tiers --grader psa --value 1500
+python3 "<skill>/scripts/grade.py" tiers
 ```
 
 Price per card, declared-value cap, turnaround, availability, source, check date and status (primary or third-party) for PSA, CGC, BGS, TAG and ARS (Japan). `--value` names the tier a declared value needs. Rows older than 30 days print a STALE warning.
@@ -76,10 +75,16 @@ Price per card, declared-value cap, turnaround, availability, source, check date
 **5. Population row to gem rate**
 
 ```
-python scripts/grade.py pop --g10 4421 --g9 650 --g8 80 --total 5177 --prev-g10 3600 --days 120 --as-of 2026-07-18
+python3 "<skill>/scripts/grade.py" pop --g10 4421 --g9 650 --g8 80 --total 5177 --prev-g10 3600 --days 120 --as-of 2026-07-18
 ```
 
 Gem rate, grade split, growth per month, and starting values for `--p10 --p9 --p8`.
+
+**Exit codes**
+
+- 0: done.
+- 2: a refused input or a missing reference table, in one line that starts with `error:` (for example `error: give --grader (psa, cgc, bgs, tag, ars) or your own --fee`). A flag that is missing or badly written prints the usage, then `grade.py ev: error: ...`. Ask the user for what the line names, then run again.
+- 1: an unexpected failure, in one line, with no traceback. Nothing was computed: say so.
 
 ## Method
 
@@ -135,8 +140,8 @@ Buying a raw card in order to grade it: pass the full landed cost from bounty-ne
 
 ## Reference tables
 
-- `references/graders.json`: tiers of PSA, CGC, BGS, TAG and ARS, checked 2026-12-21. Each row has a source URL, a check date and a status. CGC rows and four TAG rows were read on the grader's own page. PSA and BGS rows are third-party because their sites refuse scripted reads, and the ARS row is third-party too. Known conflicts are kept as notes (PSA Express price, PSA Value turnaround, BGS availability and caps).
-- `references/centering.json`: published centering limits per grade, checked 2026-12-21. CGC read on its own page. PSA, BGS and TAG from third-party pages that report the grader's page. PSA and CGC rows adapted from Jakeschincariol/card-skill, MIT.
+- `<skill>/references/graders.json`: tiers of PSA, CGC, BGS, TAG and ARS, checked 2026-12-21. Each row has a source URL, a check date and a status. CGC rows and four TAG rows were read on the grader's own page. PSA and BGS rows are third-party because their sites refuse scripted reads, and the ARS row is third-party too. Known conflicts are kept as notes (PSA Express price, PSA Value turnaround, BGS availability and caps).
+- `<skill>/references/centering.json`: published centering limits per grade, checked 2026-12-21. CGC read on its own page. PSA, BGS and TAG from third-party pages that report the grader's page. PSA and CGC rows adapted from Jakeschincariol/card-skill, MIT.
 
 Both files are meant to be edited. After reading a grader's page, change the price, set `checked` to that day and `status` to `primary`.
 
@@ -153,6 +158,8 @@ Both files are meant to be edited. After reading a grader's page, change the pri
 - Never hide a stale or third-party figure. Repeat the tool's warnings.
 
 ## Handing over to the other skills
+
+Each skill named here sits next to this one, in the same skills folder. Its tools are at `<skill>/../<skill name>/scripts/`. If that folder is missing, say that the skill is not installed.
 
 - **bounty**: settle the exact version before anything else, then the raw price per market, with its kind and date. It also calls this skill for the "grade or sell raw" line of a deal check.
 - **bounty-japan**: Japanese-version cards, prices in Japan, and ARS as a grader for residents of Japan.

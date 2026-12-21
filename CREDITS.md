@@ -19,7 +19,9 @@ The tools fetch these on the user's own machine, cache the result and print the 
 | Yuyu-tei (yuyu-tei.jp) | Retail asking prices and buy-list prices of a Japanese card shop, yen | Set pages only, at most one request every 2 seconds, cached, robots.txt respected. Prices are shown as asking prices, never as sales. |
 | European Central Bank reference rates (www.ecb.europa.eu) | Daily euro foreign exchange reference rates | One small file a day, cached. The rates are published for information; every conversion prints the rate and its date. |
 
-Every tool stops on a 403, a 429 or a challenge page and says so. None of them calls eBay, TCGplayer.com, Cardmarket.com pages, PriceCharting, Mercari, the SNKRDUNK API or PSA pages.
+Every tool stops on a 403, a 429 or a challenge page and says so. None of them calls eBay, TCGplayer.com, Cardmarket.com pages, PriceCharting, Mercari, Yahoo! Auctions, the SNKRDUNK API or PSA pages.
+
+One more request leaves the pack, and it is not a source: once a day, `bounty.py` reads the latest version number at https://bountypedia.com/skill/version.json (see Updates in the README; `BOUNTY_UPDATE_CHECK=0` turns it off).
 
 ## Trademarks
 

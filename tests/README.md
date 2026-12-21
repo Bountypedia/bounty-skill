@@ -42,7 +42,7 @@ tests/
   fixtures/<tool>/ABOUT.txt source and date of each fixture
 ```
 
-`test_pack.py` checks the pack itself: the five skill folders, their frontmatter, the commands quoted in the skill files, the plugin manifests. The four skills in `upcoming/` are methods with no script: they have no test file and they do not ship yet.
+`test_pack.py` checks the pack itself: the nine skill folders, their frontmatter, the commands quoted in the skill files, the plugin manifests. Four of the nine skills (bounty-sealed, bounty-sell, bounty-promo, bounty-audit) are methods with no script of their own: they run the tools of the other skills, and the fresh-agent tests of 2026-12-21 checked them.
 
 Three test files are not named after a source tool:
 

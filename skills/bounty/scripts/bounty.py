@@ -11,7 +11,8 @@ Commands
   bounty.py <code> [flags]               the same
   bounty.py name "<words>" [--set S]     the block when the user has no code yet
   bounty.py sealed <set> [--product "<words>"] [--lang en|jp] [--country C]
-  Common flags: --offline (read the price cache only), --json, --help.
+  Common flags: --reply en|fr|es|it (the language of the sentences of the block, en by default),
+  --offline (read the price cache only), --json, --help.
 
 It reads the card list with cardid.py, the prices with prices.py (tcgcsv.com,
 downloads.s3.cardmarket.com and www.ecb.europa.eu, at most once a day, through the same cache)
@@ -58,53 +59,931 @@ CM_HOST = "downloads.s3.cardmarket.com"
 # --------------------------------------------------------------------------
 # fixed words of the block
 # --------------------------------------------------------------------------
-NO_NETWORK = ("no data: no network in this sandbox. Allow tcgcsv.com, downloads.s3.cardmarket.com "
-              "and www.ecb.europa.eu, then run again.")
-GRADED_NO_DATA = "no data: the price files hold raw cards only"
-OTHER_NO_DATA = "no data: the price files hold English and Japanese cards only"
-VINTAGE_NO_DATA = "no data: the price files cover the modern game only"
-JP_NO_SET = "not settled: the rows of a Japanese card are shown once its set is known"
-JP_NO_ART = "not settled: the rows of a Japanese card are shown once its art is named"
-NOT_PAIRED = "no data: no Cardmarket row is paired with this printing"
-RAW_PREFIX = "Raw copy, not the price of the slab: "
-NO_CHEAPEST = "not settled: no cheapest yet"
-OPEN_LINKS = "not checked yet: open the links"
-OPEN_CM = "not checked yet: open the Cardmarket link"
-NO_REFERENCE = "no reference yet"
-MEDIAN_REFERENCE = "the reference is the median of the last sales in part 2"
-SHIPPING = ", before shipping and import costs"
-FOR_REFERENCE = ", for reference"
-OLD_DATA = ", old data"
-NOT_CHECKED = "not checked yet"
+# One table: every fixed sentence of the block in the four languages of the site (bountypedia.com),
+# with the same placeholders in each. French says "vous", Spanish and Italian say "tu", as the site.
+# What never goes through this table: the labels of the block (THE BOUNTY, 1. THE CARD, 2. THE PRICE,
+# 3. CHEAPEST, LINKS, NEXT, UPDATE), the bracket words confirmed, ASSUMED and not settled, the
+# amounts, the currency codes, the dates, the codes, the names the price files and the card list
+# give (cards, sets, products, printings), the site names and the addresses.
+REPLY_LANGS = ("en", "fr", "es", "it")
 
-NEXT_BOTH = "Which page above shows your card, and is it English or Japanese?"
-NEXT_VERSION = "Which page above shows your card? Compare the picture, then tell me the set and the art."
-NEXT_ART = "Which art is your copy: {}?"
-NEXT_ART_WORDS = ("Which art is your copy? Name it as the seller or the slab label does, for example "
-                  "alternate art or manga.")
-NEXT_LANG = "Is your card English or Japanese?"
-NEXT_SALES = ("Open the links, then bring back 3 sales or more of this exact card, same language and "
-              "grade, each with its date, in one currency.")
-NEXT_THIN = "Fewer than 3 recent sales is a thin market: bring more sales if the sites show any."
-NEXT_WIDE = ("Check that every sale is this version, language and grade: they are too far apart to be "
-             "one card.")
-NEXT_UNDATED = "Give the date of each sale."
-NEXT_CONDITION = "Tell me the condition of your copy: the prices of part 2 are for a clean one."
-NEXT_DEAL = "Give me a listing or a price and I check the deal."
-NEXT_CODE = "Which code is printed on your card? It is in a corner of the card, for example OP05-119."
-NEXT_MORE_WORDS = "Add the set or one more word of the name: {} entries match."
-NEXT_SEALED = "Which product and which language?"
-FOOTER = ("Card list of {}. Estimate from public data, not financial advice. Nothing was bought, "
-          "bid on, offered or listed.")
-
-WHY = {
-    "user": "the printing is named by the user's words, no picture was compared",
-    "listing": "the printing is named by the listing's words, no picture was compared",
-    "slab": "the printing is named by the slab label, no picture was compared",
-    "photo": "the art was read on a photo, no page was compared",
+TEXT = {
+    # ---- no data ---------------------------------------------------------
+    "no_network": {
+        "en": "no data: no network in this sandbox. Allow tcgcsv.com, downloads.s3.cardmarket.com and "
+              "www.ecb.europa.eu, then run again.",
+        "fr": "pas de données : pas de réseau dans ce bac à sable. Autorisez tcgcsv.com, "
+              "downloads.s3.cardmarket.com et www.ecb.europa.eu, puis relancez.",
+        "es": "sin datos: no hay red en este entorno aislado. Permite tcgcsv.com, downloads.s3.cardmarket.com "
+              "y www.ecb.europa.eu y vuelve a ejecutarlo.",
+        "it": "nessun dato: nessuna rete in questo ambiente isolato. Consenti tcgcsv.com, "
+              "downloads.s3.cardmarket.com e www.ecb.europa.eu, poi rilancia.",
+    },
+    "no_data": {
+        "en": "no data: {reason}",
+        "fr": "pas de données : {reason}",
+        "es": "sin datos: {reason}",
+        "it": "nessun dato: {reason}",
+    },
+    "market_no_data": {
+        "en": "{market}: no data: {reason}",
+        "fr": "{market} : pas de données : {reason}",
+        "es": "{market}: sin datos: {reason}",
+        "it": "{market}: nessun dato: {reason}",
+    },
+    "graded_no_data": {
+        "en": "no data: the price files hold raw cards only",
+        "fr": "pas de données : les fichiers de prix ne couvrent que les cartes non gradées",
+        "es": "sin datos: los archivos de precios solo tienen cartas sin gradear",
+        "it": "nessun dato: i file dei prezzi coprono solo le carte non gradate",
+    },
+    "other_no_data": {
+        "en": "no data: the price files hold English and Japanese cards only",
+        "fr": "pas de données : les fichiers de prix ne couvrent que les cartes en anglais et en japonais",
+        "es": "sin datos: los archivos de precios solo tienen cartas en inglés y en japonés",
+        "it": "nessun dato: i file dei prezzi coprono solo le carte in inglese e in giapponese",
+    },
+    "vintage_no_data": {
+        "en": "no data: the price files cover the modern game only",
+        "fr": "pas de données : les fichiers de prix ne couvrent que le jeu moderne",
+        "es": "sin datos: los archivos de precios solo cubren el juego moderno",
+        "it": "nessun dato: i file dei prezzi coprono solo il gioco moderno",
+    },
+    "jp_no_set": {
+        "en": "not settled: the rows of a Japanese card are shown once its set is known",
+        "fr": "non tranché : les lignes d'une carte japonaise s'affichent une fois son set connu",
+        "es": "sin decidir: las líneas de una carta japonesa se muestran cuando se conoce su set",
+        "it": "non deciso: le righe di una carta giapponese compaiono quando il suo set è noto",
+    },
+    "jp_no_art": {
+        "en": "not settled: the rows of a Japanese card are shown once its art is named",
+        "fr": "non tranché : les lignes d'une carte japonaise s'affichent une fois son illustration nommée",
+        "es": "sin decidir: las líneas de una carta japonesa se muestran cuando se nombra su ilustración",
+        "it": "non deciso: le righe di una carta giapponese compaiono quando la sua illustrazione è indicata",
+    },
+    "not_paired": {
+        "en": "no data: no Cardmarket row is paired with this printing",
+        "fr": "pas de données : aucune ligne Cardmarket n'est associée à cette impression",
+        "es": "sin datos: ninguna línea de Cardmarket está emparejada con esta impresión",
+        "it": "nessun dato: nessuna riga di Cardmarket è abbinata a questa stampa",
+    },
+    "not_paired_fx": {
+        "en": "no data: no Cardmarket row is paired with this printing (no FX rate to check the pairing)",
+        "fr": "pas de données : aucune ligne Cardmarket n'est associée à cette impression (pas de taux de "
+              "change pour vérifier l'association)",
+        "es": "sin datos: ninguna línea de Cardmarket está emparejada con esta impresión (no hay tipo de "
+              "cambio para comprobar el emparejamiento)",
+        "it": "nessun dato: nessuna riga di Cardmarket è abbinata a questa stampa (nessun tasso di cambio per "
+              "verificare l'abbinamento)",
+    },
+    "not_paired_with": {
+        "en": "no data: no Cardmarket row is paired with {label}",
+        "fr": "pas de données : aucune ligne Cardmarket n'est associée à la {label}",
+        "es": "sin datos: ninguna línea de Cardmarket está emparejada con la {label}",
+        "it": "nessun dato: nessuna riga di Cardmarket è abbinata alla {label}",
+    },
+    "host_unreachable": {
+        "en": "{host} could not be reached. Allow it, then run again",
+        "fr": "{host} n'a pas pu être joint. Autorisez-le, puis relancez",
+        "es": "no se pudo conectar con {host}. Permítelo y vuelve a ejecutarlo",
+        "it": "{host} non è raggiungibile. Consentilo, poi rilancia",
+    },
+    "host_not_cached": {
+        "en": "{host} is not in the cache, run once without --offline",
+        "fr": "{host} n'est pas dans le cache, lancez une fois sans --offline",
+        "es": "{host} no está en la caché, ejecuta una vez sin --offline",
+        "it": "{host} non è nella cache, esegui una volta senza --offline",
+    },
+    "tcg_no_printing": {
+        "en": "no TCGplayer printing of {code} in the groups read",
+        "fr": "aucune impression TCGplayer de {code} dans les groupes lus",
+        "es": "ninguna impresión de TCGplayer de {code} en los grupos leídos",
+        "it": "nessuna stampa TCGplayer di {code} nei gruppi letti",
+    },
+    "cm_no_row": {
+        "en": "no Cardmarket row of {code}",
+        "fr": "aucune ligne Cardmarket de {code}",
+        "es": "ninguna línea de Cardmarket de {code}",
+        "it": "nessuna riga di Cardmarket di {code}",
+    },
+    "jp_no_row": {
+        "en": "no Cardmarket row of a Japanese printing of {code}",
+        "fr": "aucune ligne Cardmarket d'une impression japonaise de {code}",
+        "es": "ninguna línea de Cardmarket de una impresión japonesa de {code}",
+        "it": "nessuna riga di Cardmarket di una stampa giapponese di {code}",
+    },
+    "jp_no_row_in": {
+        "en": "no Cardmarket row of a Japanese printing of {code} in {set}",
+        "fr": "aucune ligne Cardmarket d'une impression japonaise de {code} dans {set}",
+        "es": "ninguna línea de Cardmarket de una impresión japonesa de {code} en {set}",
+        "it": "nessuna riga di Cardmarket di una stampa giapponese di {code} in {set}",
+    },
+    "ladder_promo": {
+        "en": "a promo group among these printings has no set, so no Cardmarket row can be tied to them",
+        "fr": "un groupe promo parmi ces impressions n'a pas de set, donc aucune ligne Cardmarket ne peut "
+              "leur être liée",
+        "es": "un grupo promo entre estas impresiones no tiene set, así que ninguna línea de Cardmarket se "
+              "puede vincular a ellas",
+        "it": "un gruppo promo tra queste stampe non ha un set, quindi nessuna riga di Cardmarket può essere "
+              "collegata a loro",
+    },
+    "ladder_no_printing": {
+        "en": "no printing of {code} in the files read",
+        "fr": "aucune impression de {code} dans les fichiers lus",
+        "es": "ninguna impresión de {code} en los archivos leídos",
+        "it": "nessuna stampa di {code} nei file letti",
+    },
+    "ladder_no_price": {
+        "en": "none of the {count} printings has a price",
+        "fr": "aucune des {count} impressions n'a de prix",
+        "es": "ninguna de las {count} impresiones tiene precio",
+        "it": "nessuna delle {count} stampe ha un prezzo",
+    },
+    "files_unreadable": {
+        "en": "the files could not be read",
+        "fr": "les fichiers n'ont pas pu être lus",
+        "es": "no se pudieron leer los archivos",
+        "it": "non è stato possibile leggere i file",
+    },
+    # ---- part 1 ----------------------------------------------------------
+    "why_user": {
+        "en": "the printing is named by the user's words, no picture was compared",
+        "fr": "l'impression est nommée d'après vos mots, aucune image n'a été comparée",
+        "es": "la impresión se nombra con tus palabras, no se comparó ninguna imagen",
+        "it": "la stampa è indicata dalle tue parole, nessuna immagine è stata confrontata",
+    },
+    "why_listing": {
+        "en": "the printing is named by the listing's words, no picture was compared",
+        "fr": "l'impression est nommée d'après les mots de l'annonce, aucune image n'a été comparée",
+        "es": "la impresión se nombra con las palabras del anuncio, no se comparó ninguna imagen",
+        "it": "la stampa è indicata dalle parole dell'annuncio, nessuna immagine è stata confrontata",
+    },
+    "why_slab": {
+        "en": "the printing is named by the slab label, no picture was compared",
+        "fr": "l'impression est nommée d'après l'étiquette du slab, aucune image n'a été comparée",
+        "es": "la impresión se nombra con la etiqueta del slab, no se comparó ninguna imagen",
+        "it": "la stampa è indicata dall'etichetta dello slab, nessuna immagine è stata confrontata",
+    },
+    "why_photo": {
+        "en": "the art was read on a photo, no page was compared",
+        "fr": "l'illustration a été lue sur une photo, aucune page n'a été comparée",
+        "es": "la ilustración se leyó en una foto, no se comparó ninguna página",
+        "it": "l'illustrazione è stata letta su una foto, nessuna pagina è stata confrontata",
+    },
+    "why_one": {
+        "en": "this code has one version and one printing",
+        "fr": "ce code n'a qu'une version et qu'une impression",
+        "es": "este código tiene una sola versión y una sola impresión",
+        "it": "questo codice ha una sola versione e una sola stampa",
+    },
+    "why_sealed": {
+        "en": "set, product and language named by the user",
+        "fr": "set, produit et langue nommés par vous",
+        "es": "set, producto e idioma nombrados por ti",
+        "it": "set, prodotto e lingua indicati da te",
+    },
+    "lang_en": {"en": "English", "fr": "en anglais", "es": "en inglés", "it": "in inglese"},
+    "lang_jp": {"en": "Japanese", "fr": "en japonais", "es": "en japonés", "it": "in giapponese"},
+    "lang_chinese": {"en": "Chinese", "fr": "en chinois", "es": "en chino", "it": "in cinese"},
+    "lang_korean": {"en": "Korean", "fr": "en coréen", "es": "en coreano", "it": "in coreano"},
+    "lang_french": {"en": "French", "fr": "en français", "es": "en francés", "it": "in francese"},
+    "lang_thai": {"en": "Thai", "fr": "en thaï", "es": "en tailandés", "it": "in thailandese"},
+    "lang_other": {"en": "another language", "fr": "dans une autre langue", "es": "en otro idioma",
+                   "it": "in un'altra lingua"},
+    "lang_simplified_chinese": {"en": "Simplified Chinese", "fr": "en chinois simplifié",
+                                "es": "en chino simplificado", "it": "in cinese semplificato"},
+    "lang_traditional_chinese": {"en": "Traditional Chinese", "fr": "en chinois traditionnel",
+                                 "es": "en chino tradicional", "it": "in cinese tradizionale"},
+    "word_raw": {"en": "raw", "fr": "non gradée", "es": "sin gradear", "it": "non gradata"},
+    "word_raw_assumed": {"en": "raw (assumed)", "fr": "non gradée (hypothèse)", "es": "sin gradear (supuesto)",
+                         "it": "non gradata (ipotesi)"},
+    "condition_unknown": {"en": "condition unknown", "fr": "état inconnu", "es": "estado desconocido",
+                          "it": "condizione sconosciuta"},
+    "names_many": {
+        "en": "({count} different cards carry this code)",
+        "fr": "({count} cartes différentes portent ce code)",
+        "es": "({count} cartas distintas llevan este código)",
+        "it": "({count} carte diverse portano questo codice)",
+    },
+    "name_missing": {
+        "en": "(name not in the card list)",
+        "fr": "(nom absent de la liste des cartes)",
+        "es": "(nombre ausente de la lista de cartas)",
+        "it": "(nome assente dall'elenco delle carte)",
+    },
+    "page_fact": {"en": "page {slug}", "fr": "page {slug}", "es": "página {slug}", "it": "pagina {slug}"},
+    "you_said": {
+        "en": "You said: {facts}.",
+        "fr": "Vous avez dit : {facts}.",
+        "es": "Dijiste: {facts}.",
+        "it": "Hai detto: {facts}.",
+    },
+    "note_no_set_tcg": {
+        "en": 'No TCGplayer printing carries the set "{set}".',
+        "fr": 'Aucune impression TCGplayer ne porte le set "{set}".',
+        "es": 'Ninguna impresión de TCGplayer lleva el set "{set}".',
+        "it": 'Nessuna stampa TCGplayer porta il set "{set}".',
+    },
+    "note_longer": {
+        "en": 'No TCGplayer printing is named "{art}" alone: the candidates are the printings whose name holds '
+              'these words and more.',
+        "fr": 'Aucune impression TCGplayer ne s\'appelle "{art}" tout court : les candidates sont les impressions '
+              'dont le nom contient ces mots et d\'autres.',
+        "es": 'Ninguna impresión de TCGplayer se llama solo "{art}": las candidatas son las impresiones cuyo '
+              'nombre contiene estas palabras y otras más.',
+        "it": 'Nessuna stampa TCGplayer si chiama solo "{art}": le candidate sono le stampe il cui nome contiene '
+              'queste parole e altre ancora.',
+    },
+    "note_no_words": {
+        "en": 'No TCGplayer printing carries the words "{art}".',
+        "fr": 'Aucune impression TCGplayer ne porte les mots "{art}".',
+        "es": 'Ninguna impresión de TCGplayer lleva las palabras "{art}".',
+        "it": 'Nessuna stampa TCGplayer porta le parole "{art}".',
+    },
+    "note_no_set_jp": {
+        "en": 'No Cardmarket Japanese printing carries the set "{set}". The Japanese printings of {code} are '
+              'in: {sets}.',
+        "fr": 'Aucune impression japonaise Cardmarket ne porte le set "{set}". Les impressions japonaises de '
+              '{code} sont dans : {sets}.',
+        "es": 'Ninguna impresión japonesa de Cardmarket lleva el set "{set}". Las impresiones japonesas de '
+              '{code} están en: {sets}.',
+        "it": 'Nessuna stampa giapponese di Cardmarket porta il set "{set}". Le stampe giapponesi di {code} '
+              'sono in: {sets}.',
+    },
+    "promo_expansion": {"en": "a promo expansion", "fr": "une extension promo", "es": "una expansión promo",
+                        "it": "un'espansione promo"},
+    "list_unreadable": {
+        "en": "The card list could not be read: {problem}.",
+        "fr": "La liste des cartes n'a pas pu être lue : {problem}.",
+        "es": "No se pudo leer la lista de cartas: {problem}.",
+        "it": "Non è stato possibile leggere l'elenco delle carte: {problem}.",
+    },
+    "code_not_listed": {
+        "en": "This code is not in the card list.",
+        "fr": "Ce code n'est pas dans la liste des cartes.",
+        "es": "Este código no está en la lista de cartas.",
+        "it": "Questo codice non è nell'elenco delle carte.",
+    },
+    "versions_one": {
+        "en": "{count} version of this code in the card list.",
+        "fr": "{count} version de ce code dans la liste des cartes.",
+        "es": "{count} versión de este código en la lista de cartas.",
+        "it": "{count} versione di questo codice nell'elenco delle carte.",
+    },
+    "versions_many": {
+        "en": "{count} versions of this code in the card list.",
+        "fr": "{count} versions de ce code dans la liste des cartes.",
+        "es": "{count} versiones de este código en la lista de cartas.",
+        "it": "{count} versioni di questo codice nell'elenco delle carte.",
+    },
+    "lookalikes_no_data": {
+        "en": "Look-alikes: no data.",
+        "fr": "À ne pas confondre : pas de données.",
+        "es": "No confundir con: sin datos.",
+        "it": "Da non confondere: nessun dato.",
+    },
+    "lookalike_graded": {
+        "en": "Look-alike: the {variant} of {group}.",
+        "fr": "À ne pas confondre : la version {variant} de {group}.",
+        "es": "No confundir con: la versión {variant} de {group}.",
+        "it": "Da non confondere: la versione {variant} di {group}.",
+    },
+    "lookalike_low": {
+        "en": "Look-alike: the {variant} of {group} (no recent sales on TCGplayer, lowest asking price {amount}, "
+              "{data}).",
+        "fr": "À ne pas confondre : la version {variant} de {group} (aucune vente récente sur TCGplayer, prix "
+              "demandé le plus bas {amount}, {data}).",
+        "es": "No confundir con: la versión {variant} de {group} (sin ventas recientes en TCGplayer, precio "
+              "pedido más bajo {amount}, {data}).",
+        "it": "Da non confondere: la versione {variant} di {group} (nessuna vendita recente su TCGplayer, prezzo "
+              "richiesto più basso {amount}, {data}).",
+    },
+    "lookalike_none": {
+        "en": "Look-alike: the {variant} of {group} (no recent sales on TCGplayer, {data}).",
+        "fr": "À ne pas confondre : la version {variant} de {group} (aucune vente récente sur TCGplayer, {data}).",
+        "es": "No confundir con: la versión {variant} de {group} (sin ventas recientes en TCGplayer, {data}).",
+        "it": "Da non confondere: la versione {variant} di {group} (nessuna vendita recente su TCGplayer, {data}).",
+    },
+    "lookalike_market": {
+        "en": "Look-alike: the {variant} of {group} ({amount}, TCGplayer market price, {data}).",
+        "fr": "À ne pas confondre : la version {variant} de {group} ({amount}, prix du marché TCGplayer, {data}).",
+        "es": "No confundir con: la versión {variant} de {group} ({amount}, precio de mercado de TCGplayer, "
+              "{data}).",
+        "it": "Da non confondere: la versione {variant} di {group} ({amount}, prezzo di mercato TCGplayer, "
+              "{data}).",
+    },
+    "pages_to_compare": {
+        "en": "Pages to compare ({set}):",
+        "fr": "Pages à comparer ({set}) :",
+        "es": "Páginas para comparar ({set}):",
+        "it": "Pagine da confrontare ({set}):",
+    },
+    "page_line": {"en": "Page: {url}", "fr": "Page : {url}", "es": "Página: {url}", "it": "Pagina: {url}"},
+    # ---- part 2 ----------------------------------------------------------
+    "data_of": {"en": "data {day}", "fr": "données du {day}", "es": "datos del {day}", "it": "dati del {day}"},
+    "data_unknown": {"en": "data unknown", "fr": "date des données inconnue", "es": "fecha de los datos desconocida",
+                     "it": "data dei dati sconosciuta"},
+    "data_span": {
+        "en": "data {first} to {last}",
+        "fr": "données du {first} au {last}",
+        "es": "datos del {first} al {last}",
+        "it": "dati dal {first} al {last}",
+    },
+    "old_data": {"en": ", old data", "fr": ", données anciennes", "es": ", datos antiguos", "it": ", dati vecchi"},
+    "for_reference": {"en": ", for reference", "fr": ", pour information", "es": ", como referencia",
+                      "it": ", come riferimento"},
+    "tcg_no_sales": {
+        "en": "no recent sales   TCGplayer market price, {name}, {data}",
+        "fr": "aucune vente récente   prix du marché TCGplayer, {name}, {data}",
+        "es": "sin ventas recientes   precio de mercado de TCGplayer, {name}, {data}",
+        "it": "nessuna vendita recente   prezzo di mercato TCGplayer, {name}, {data}",
+    },
+    "tcg_market": {
+        "en": "{amount}   TCGplayer market price = recent sales average, {name}, {data}",
+        "fr": "{amount}   prix du marché TCGplayer = moyenne des ventes récentes, {name}, {data}",
+        "es": "{amount}   precio de mercado de TCGplayer = media de las ventas recientes, {name}, {data}",
+        "it": "{amount}   prezzo di mercato TCGplayer = media delle vendite recenti, {name}, {data}",
+    },
+    "cm_no_sales": {
+        "en": "no recent sales   Cardmarket trend, {name}, {data}",
+        "fr": "aucune vente récente   tendance Cardmarket, {name}, {data}",
+        "es": "sin ventas recientes   tendencia de Cardmarket, {name}, {data}",
+        "it": "nessuna vendita recente   tendenza Cardmarket, {name}, {data}",
+    },
+    "cm_trend": {
+        "en": "{amount}   Cardmarket trend ({avg7}, {avg30}), {name}, {data}",
+        "fr": "{amount}   tendance Cardmarket ({avg7}, {avg30}), {name}, {data}",
+        "es": "{amount}   tendencia de Cardmarket ({avg7}, {avg30}), {name}, {data}",
+        "it": "{amount}   tendenza Cardmarket ({avg7}, {avg30}), {name}, {data}",
+    },
+    "cm_trend_plain": {
+        "en": "{amount}   Cardmarket trend, {name}, {data}",
+        "fr": "{amount}   tendance Cardmarket, {name}, {data}",
+        "es": "{amount}   tendencia de Cardmarket, {name}, {data}",
+        "it": "{amount}   tendenza Cardmarket, {name}, {data}",
+    },
+    "avg": {"en": "{field} {amount}", "fr": "{field} {amount}", "es": "{field} {amount}", "it": "{field} {amount}"},
+    "avg_none": {"en": "no {field}", "fr": "pas d'{field}", "es": "sin {field}", "it": "nessun {field}"},
+    "label_printing": {
+        "en": 'printing "{variant}" of {group}',
+        "fr": 'impression "{variant}" de {group}',
+        "es": 'impresión "{variant}" de {group}',
+        "it": 'stampa "{variant}" di {group}',
+    },
+    "label_candidate": {
+        "en": 'candidate "{variant}" of {group}',
+        "fr": 'candidate "{variant}" de {group}',
+        "es": 'candidata "{variant}" de {group}',
+        "it": 'candidata "{variant}" di {group}',
+    },
+    "label_en_candidate": {
+        "en": 'English candidate "{variant}" of {group}',
+        "fr": 'candidate en anglais "{variant}" de {group}',
+        "es": 'candidata en inglés "{variant}" de {group}',
+        "it": 'candidata in inglese "{variant}" di {group}',
+    },
+    "rank": {
+        "en": "printing {position} of {count} paired by rank",
+        "fr": "impression {position} sur {count} associée par rang",
+        "es": "impresión {position} de {count} emparejada por rango",
+        "it": "stampa {position} di {count} abbinata per rango",
+    },
+    "jp_printing": {
+        "en": "Japanese printing {position} of {count} of {set}",
+        "fr": "impression japonaise {position} sur {count} de {set}",
+        "es": "impresión japonesa {position} de {count} de {set}",
+        "it": "stampa giapponese {position} di {count} di {set}",
+    },
+    "jp_candidate": {
+        "en": "Japanese candidate, printing {position} of {count} of {set}",
+        "fr": "candidate en japonais, impression {position} sur {count} de {set}",
+        "es": "candidata en japonés, impresión {position} de {count} de {set}",
+        "it": "candidata in giapponese, stampa {position} di {count} di {set}",
+    },
+    "not_matched": {
+        "en": ", not matched to an art by the tool",
+        "fr": ", non rattachée à une illustration par l'outil",
+        "es": ", la herramienta no la asocia a una ilustración",
+        "it": ", non abbinata a un'illustrazione dallo strumento",
+    },
+    "japanese_side": {
+        "en": "Japanese: {line}",
+        "fr": "En japonais : {line}",
+        "es": "En japonés: {line}",
+        "it": "In giapponese: {line}",
+    },
+    "raw_copy": {
+        "en": "Raw copy, not the price of the slab: {line}",
+        "fr": "Exemplaire non gradé, pas le prix du slab : {line}",
+        "es": "Copia sin gradear, no es el precio del slab: {line}",
+        "it": "Copia non gradata, non è il prezzo dello slab: {line}",
+    },
+    "ladder_span": {
+        "en": "{market}: {low} ({low_label}) to {high} ({high_label}), {count} printings: no single price "
+              "({kind}, {data}{old})",
+        "fr": "{market} : {low} ({low_label}) à {high} ({high_label}), {count} impressions : pas de prix unique "
+              "({kind}, {data}{old})",
+        "es": "{market}: de {low} ({low_label}) a {high} ({high_label}), {count} impresiones: no hay un precio "
+              "único ({kind}, {data}{old})",
+        "it": "{market}: da {low} ({low_label}) a {high} ({high_label}), {count} stampe: nessun prezzo unico "
+              "({kind}, {data}{old})",
+    },
+    "kind_market": {"en": "market prices", "fr": "prix du marché", "es": "precios de mercado",
+                    "it": "prezzi di mercato"},
+    "kind_trend": {"en": "trend prices", "fr": "prix de tendance", "es": "precios de tendencia",
+                   "it": "prezzi di tendenza"},
+    "ladder_cm_label": {
+        "en": "expansion {expansion} printing {position} of {count}",
+        "fr": "extension {expansion} impression {position} sur {count}",
+        "es": "expansión {expansion} impresión {position} de {count}",
+        "it": "espansione {expansion} stampa {position} di {count}",
+    },
+    "cm_unknown_market": {
+        "en": "Cardmarket language unknown",
+        "fr": "Cardmarket langue inconnue",
+        "es": "Cardmarket idioma desconocido",
+        "it": "Cardmarket lingua sconosciuta",
+    },
+    "sales_not_checked": {
+        "en": "Last sales: not checked yet",
+        "fr": "Dernières ventes : pas encore vérifiées",
+        "es": "Últimas ventas: aún sin comprobar",
+        "it": "Ultime vendite: non ancora verificate",
+    },
+    "sales_usable": {
+        "en": "Last sales: {median}, {count} sales from {oldest} to {newest}, user-supplied",
+        "fr": "Dernières ventes : {median}, {count} ventes du {oldest} au {newest}, fournies par vous",
+        "es": "Últimas ventas: {median}, {count} ventas del {oldest} al {newest}, aportadas por ti",
+        "it": "Ultime vendite: {median}, {count} vendite dal {oldest} al {newest}, fornite da te",
+    },
+    "sales_thin": {
+        "en": "Last sales: {low} to {high}, {count} sales: thin market, no price",
+        "fr": "Dernières ventes : {low} à {high}, {count} ventes : marché trop mince, pas de prix",
+        "es": "Últimas ventas: de {low} a {high}, {count} ventas: mercado escaso, sin precio",
+        "it": "Ultime vendite: da {low} a {high}, {count} vendite: mercato scarso, nessun prezzo",
+    },
+    "sales_wide": {
+        "en": "Last sales: {low} to {high}: check first",
+        "fr": "Dernières ventes : {low} à {high} : à vérifier d'abord",
+        "es": "Últimas ventas: de {low} a {high}: compruébalas primero",
+        "it": "Ultime vendite: da {low} a {high}: da verificare prima",
+    },
+    "sales_undated": {
+        "en": "Last sales: dates missing, no price yet",
+        "fr": "Dernières ventes : dates manquantes, pas encore de prix",
+        "es": "Últimas ventas: faltan las fechas, todavía sin precio",
+        "it": "Ultime vendite: date mancanti, ancora nessun prezzo",
+    },
+    "sales_sealed": {
+        "en": "Last sales: no data: the link builder covers single cards",
+        "fr": "Dernières ventes : pas de données : le générateur de liens ne couvre que les cartes à l'unité",
+        "es": "Últimas ventas: sin datos: el generador de enlaces solo cubre cartas sueltas",
+        "it": "Ultime vendite: nessun dato: il generatore di link copre solo le carte singole",
+    },
+    # ---- part 3 ----------------------------------------------------------
+    "no_cheapest": {
+        "en": "not settled: no cheapest yet",
+        "fr": "non tranché : pas encore de prix le plus bas",
+        "es": "sin decidir: todavía no hay precio más bajo",
+        "it": "non deciso: ancora nessun prezzo più basso",
+    },
+    "open_links": {
+        "en": "not checked yet: open the links",
+        "fr": "pas encore vérifié : ouvrez les liens",
+        "es": "aún sin comprobar: abre los enlaces",
+        "it": "non ancora verificato: apri i link",
+    },
+    "open_cm": {
+        "en": "not checked yet: open the Cardmarket link",
+        "fr": "pas encore vérifié : ouvrez le lien Cardmarket",
+        "es": "aún sin comprobar: abre el enlace de Cardmarket",
+        "it": "non ancora verificato: apri il link di Cardmarket",
+    },
+    "no_reference": {"en": "no reference yet", "fr": "pas encore de référence", "es": "todavía no hay referencia",
+                     "it": "ancora nessun riferimento"},
+    "median_reference": {
+        "en": "the reference is the median of the last sales in part 2",
+        "fr": "la référence est la médiane des dernières ventes de la partie 2",
+        "es": "la referencia es la mediana de las últimas ventas de la parte 2",
+        "it": "il riferimento è la mediana delle ultime vendite della parte 2",
+    },
+    "shipping": {
+        "en": ", before shipping and import costs",
+        "fr": ", avant frais de port et d'importation",
+        "es": ", antes de los gastos de envío e importación",
+        "it": ", prima delle spese di spedizione e di importazione",
+    },
+    "no_copy_listed": {
+        "en": "no data: no copy listed on TCGplayer in the file, {data}{old}{ending}",
+        "fr": "pas de données : aucun exemplaire en vente sur TCGplayer dans le fichier, {data}{old}{ending}",
+        "es": "sin datos: ninguna copia a la venta en TCGplayer en el archivo, {data}{old}{ending}",
+        "it": "nessun dato: nessuna copia in vendita su TCGplayer nel file, {data}{old}{ending}",
+    },
+    "asking": {
+        "en": "{amount} on TCGplayer, an asking price, {data}{old}",
+        "fr": "{amount} sur TCGplayer, un prix demandé, {data}{old}",
+        "es": "{amount} en TCGplayer, un precio pedido, {data}{old}",
+        "it": "{amount} su TCGplayer, un prezzo richiesto, {data}{old}",
+    },
+    "asking_named": {
+        "en": "{amount} on TCGplayer, an asking price, {name}, {data}{old}{ending}",
+        "fr": "{amount} sur TCGplayer, un prix demandé, {name}, {data}{old}{ending}",
+        "es": "{amount} en TCGplayer, un precio pedido, {name}, {data}{old}{ending}",
+        "it": "{amount} su TCGplayer, un prezzo richiesto, {name}, {data}{old}{ending}",
+    },
+    "gap_under": {
+        "en": "{pct}% under the {amount} of part 2",
+        "fr": "{pct} % sous les {amount} de la partie 2",
+        "es": "{pct}% por debajo de los {amount} de la parte 2",
+        "it": "{pct}% sotto i {amount} della parte 2",
+    },
+    "gap_over": {
+        "en": "{pct}% over the {amount} of part 2",
+        "fr": "{pct} % au-dessus des {amount} de la partie 2",
+        "es": "{pct}% por encima de los {amount} de la parte 2",
+        "it": "{pct}% sopra i {amount} della parte 2",
+    },
+    # ---- links -----------------------------------------------------------
+    "links_none": {
+        "en": "none: nothing left to open for this request",
+        "fr": "aucun : plus rien à ouvrir pour cette demande",
+        "es": "ninguno: no queda nada que abrir para esta petición",
+        "it": "nessuno: non resta nulla da aprire per questa richiesta",
+    },
+    "links_no_code": {
+        "en": "none yet: the code comes first",
+        "fr": "aucun pour l'instant : le code d'abord",
+        "es": "ninguno todavía: primero el código",
+        "it": "ancora nessuno: prima il codice",
+    },
+    "links_sealed": {
+        "en": "none: the link builder covers single cards",
+        "fr": "aucun : le générateur de liens ne couvre que les cartes à l'unité",
+        "es": "ninguno: el generador de enlaces solo cubre cartas sueltas",
+        "it": "nessuno: il generatore di link copre solo le carte singole",
+    },
+    # ---- next ------------------------------------------------------------
+    "next_both": {
+        "en": "Which page above shows your card, and is it English or Japanese?",
+        "fr": "Quelle page ci-dessus montre votre carte, et est-elle en anglais ou en japonais ?",
+        "es": "¿Qué página de arriba muestra tu carta, y está en inglés o en japonés?",
+        "it": "Quale pagina qui sopra mostra la tua carta, ed è in inglese o in giapponese?",
+    },
+    "next_version": {
+        "en": "Which page above shows your card? Compare the picture, then tell me the set and the art.",
+        "fr": "Quelle page ci-dessus montre votre carte ? Comparez l'image, puis donnez-moi le set et "
+              "l'illustration.",
+        "es": "¿Qué página de arriba muestra tu carta? Compara la imagen y luego dime el set y la ilustración.",
+        "it": "Quale pagina qui sopra mostra la tua carta? Confronta l'immagine, poi dimmi il set e "
+              "l'illustrazione.",
+    },
+    "next_art": {
+        "en": "Which art is your copy: {arts}?",
+        "fr": "Quelle illustration a votre exemplaire : {arts} ?",
+        "es": "¿Qué ilustración tiene tu copia: {arts}?",
+        "it": "Quale illustrazione ha la tua copia: {arts}?",
+    },
+    "word_or": {"en": "or", "fr": "ou", "es": "o", "it": "o"},
+    "next_art_words": {
+        "en": "Which art is your copy? Name it as the seller or the slab label does, for example alternate art "
+              "or manga.",
+        "fr": "Quelle illustration a votre exemplaire ? Nommez-la comme le vendeur ou l'étiquette du slab, par "
+              "exemple alternate art ou manga.",
+        "es": "¿Qué ilustración tiene tu copia? Nómbrala como el vendedor o la etiqueta del slab, por ejemplo "
+              "alternate art o manga.",
+        "it": "Quale illustrazione ha la tua copia? Indicala come il venditore o l'etichetta dello slab, per "
+              "esempio alternate art o manga.",
+    },
+    "next_lang": {
+        "en": "Is your card English or Japanese?",
+        "fr": "Votre carte est-elle en anglais ou en japonais ?",
+        "es": "¿Tu carta está en inglés o en japonés?",
+        "it": "La tua carta è in inglese o in giapponese?",
+    },
+    "next_sales": {
+        "en": "Open the links, then bring back 3 sales or more of this exact card, same language and grade, each "
+              "with its date, in one currency.",
+        "fr": "Ouvrez les liens, puis rapportez 3 ventes ou plus de cette carte exacte, même langue et même "
+              "grade, chacune avec sa date, dans une seule devise.",
+        "es": "Abre los enlaces y trae 3 ventas o más de esta carta exacta, mismo idioma y mismo grado, cada "
+              "una con su fecha, en una sola moneda.",
+        "it": "Apri i link, poi riporta 3 vendite o più di questa carta esatta, stessa lingua e stesso voto, "
+              "ognuna con la sua data, in una sola valuta.",
+    },
+    "next_thin": {
+        "en": "Fewer than 3 recent sales is a thin market: bring more sales if the sites show any.",
+        "fr": "Moins de 3 ventes récentes, c'est un marché trop mince : rapportez d'autres ventes si les sites "
+              "en montrent.",
+        "es": "Menos de 3 ventas recientes es un mercado escaso: trae más ventas si los sitios muestran alguna.",
+        "it": "Meno di 3 vendite recenti è un mercato scarso: riporta altre vendite se i siti ne mostrano.",
+    },
+    "next_wide": {
+        "en": "Check that every sale is this version, language and grade: they are too far apart to be one card.",
+        "fr": "Vérifiez que chaque vente est bien cette version, cette langue et ce grade : elles sont trop "
+              "éloignées pour être une seule carte.",
+        "es": "Comprueba que cada venta sea esta versión, este idioma y este grado: están demasiado separadas "
+              "para ser una sola carta.",
+        "it": "Verifica che ogni vendita sia questa versione, questa lingua e questo voto: sono troppo distanti "
+              "per essere una sola carta.",
+    },
+    "next_undated": {
+        "en": "Give the date of each sale.",
+        "fr": "Donnez la date de chaque vente.",
+        "es": "Da la fecha de cada venta.",
+        "it": "Dai la data di ogni vendita.",
+    },
+    "next_condition": {
+        "en": "Tell me the condition of your copy: the prices of part 2 are for a clean one.",
+        "fr": "Dites-moi l'état de votre exemplaire : les prix de la partie 2 valent pour un exemplaire propre.",
+        "es": "Dime el estado de tu copia: los precios de la parte 2 son para una copia limpia.",
+        "it": "Dimmi la condizione della tua copia: i prezzi della parte 2 valgono per una copia pulita.",
+    },
+    "next_deal": {
+        "en": "Give me a listing or a price and I check the deal.",
+        "fr": "Donnez-moi une annonce ou un prix et je vérifie l'affaire.",
+        "es": "Dame un anuncio o un precio y reviso la compra.",
+        "it": "Dammi un annuncio o un prezzo e verifico l'affare.",
+    },
+    "next_code": {
+        "en": "Which code is printed on your card? It is in a corner of the card, for example OP05-119.",
+        "fr": "Quel code est imprimé sur votre carte ? Il est dans un coin de la carte, par exemple OP05-119.",
+        "es": "¿Qué código está impreso en tu carta? Está en una esquina de la carta, por ejemplo OP05-119.",
+        "it": "Quale codice è stampato sulla tua carta? Si trova in un angolo della carta, per esempio OP05-119.",
+    },
+    "next_more_words": {
+        "en": "Add the set or one more word of the name: {count} entries match.",
+        "fr": "Ajoutez le set ou un mot de plus du nom : {count} entrées correspondent.",
+        "es": "Añade el set o una palabra más del nombre: coinciden {count} entradas.",
+        "it": "Aggiungi il set o un'altra parola del nome: corrispondono {count} voci.",
+    },
+    "next_sealed": {
+        "en": "Which product and which language?",
+        "fr": "Quel produit, et dans quelle langue ?",
+        "es": "¿Qué producto y en qué idioma?",
+        "it": "Quale prodotto e in quale lingua?",
+    },
+    "footer": {
+        "en": "Card list of {date}. Estimate from public data, not financial advice. Nothing was bought, bid on, "
+              "offered or listed.",
+        "fr": "Liste des cartes : {date}. Estimation à partir de données publiques, pas un conseil financier. "
+              "Rien n'a été acheté, enchéri, proposé ni mis en vente.",
+        "es": "Lista de cartas: {date}. Estimación con datos públicos, no es un consejo financiero. No se ha "
+              "comprado, pujado, ofrecido ni puesto a la venta nada.",
+        "it": "Elenco delle carte: {date}. Stima da dati pubblici, non è un consiglio finanziario. Niente è "
+              "stato comprato, puntato, offerto o messo in vendita.",
+    },
+    "unknown_date": {"en": "unknown date", "fr": "date inconnue", "es": "fecha desconocida",
+                     "it": "data sconosciuta"},
+    # ---- name ------------------------------------------------------------
+    "preface_one_code": {
+        "en": "One code carries this name in the card list.",
+        "fr": "Un seul code porte ce nom dans la liste des cartes.",
+        "es": "Un solo código lleva este nombre en la lista de cartas.",
+        "it": "Un solo codice porta questo nome nell'elenco delle carte.",
+    },
+    "name_no_match": {
+        "en": 'No card of the card list matches every word of "{query}".',
+        "fr": 'Aucune carte de la liste des cartes ne correspond à tous les mots de "{query}".',
+        "es": 'Ninguna carta de la lista de cartas coincide con todas las palabras de "{query}".',
+        "it": 'Nessuna carta dell\'elenco delle carte corrisponde a tutte le parole di "{query}".',
+    },
+    "name_count": {
+        "en": '{cards} of the card list match "{query}" ({modern} modern, {vintage} from before 2022), {entries} '
+              'once versions are grouped.',
+        "fr": 'Cartes de la liste qui correspondent à "{query}" : {cards} ({modern} du jeu moderne, {vintage} '
+              'd\'avant 2022), {entries} une fois les versions regroupées.',
+        "es": 'Cartas de la lista que coinciden con "{query}": {cards} ({modern} del juego moderno, {vintage} '
+              'de antes de 2022), {entries} al agrupar las versiones.',
+        "it": 'Carte dell\'elenco che corrispondono a "{query}": {cards} ({modern} del gioco moderno, {vintage} '
+              'di prima del 2022), {entries} raggruppando le versioni.',
+    },
+    "cards_one": {"en": "{count} card", "fr": "{count} carte", "es": "{count} carta", "it": "{count} carta"},
+    "cards_many": {"en": "{count} cards", "fr": "{count} cartes", "es": "{count} cartas", "it": "{count} carte"},
+    "entries_one": {"en": "{count} entry", "fr": "{count} entrée", "es": "{count} entrada", "it": "{count} voce"},
+    "entries_many": {"en": "{count} entries", "fr": "{count} entrées", "es": "{count} entradas",
+                     "it": "{count} voci"},
+    "no_name": {"en": "(no name)", "fr": "(sans nom)", "es": "(sin nombre)", "it": "(senza nome)"},
+    "price_no_code": {
+        "en": "not settled: no code yet",
+        "fr": "non tranché : pas encore de code",
+        "es": "sin decidir: todavía no hay código",
+        "it": "non deciso: ancora nessun codice",
+    },
+    # ---- sealed ----------------------------------------------------------
+    "sealed_one": {
+        "en": "{set} {product}, {lang}, sealed",
+        "fr": "{set} {product}, {lang}, produit scellé",
+        "es": "{set} {product}, {lang}, producto sellado",
+        "it": "{set} {product}, {lang}, prodotto sigillato",
+    },
+    "sealed_many": {
+        "en": "{set} sealed products",
+        "fr": "{set}, produits scellés",
+        "es": "{set}, productos sellados",
+        "it": "{set}, prodotti sigillati",
+    },
+    "sealed_no_lang_product": {
+        "en": "no {lang} product of {set} in the files",
+        "fr": "aucun produit {lang} de {set} dans les fichiers",
+        "es": "ningún producto {lang} de {set} en los archivos",
+        "it": "nessun prodotto {lang} di {set} nei file",
+    },
+    "sealed_no_jp_asking": {
+        "en": "no data: the price files hold no asking price for a Japanese product",
+        "fr": "pas de données : les fichiers de prix n'ont aucun prix demandé pour un produit japonais",
+        "es": "sin datos: los archivos de precios no tienen ningún precio pedido para un producto japonés",
+        "it": "nessun dato: i file dei prezzi non hanno alcun prezzo richiesto per un prodotto giapponese",
+    },
+    "sealed_no_tcg_row": {
+        "en": "no data: no TCGplayer row for this product",
+        "fr": "pas de données : aucune ligne TCGplayer pour ce produit",
+        "es": "sin datos: ninguna línea de TCGplayer para este producto",
+        "it": "nessun dato: nessuna riga TCGplayer per questo prodotto",
+    },
+    "sealed_not_product": {
+        "en": 'No sealed product of {set} is a "{product}" in the files.',
+        "fr": 'Aucun produit scellé de {set} n\'est un "{product}" dans les fichiers.',
+        "es": 'Ningún producto sellado de {set} es un "{product}" en los archivos.',
+        "it": 'Nessun prodotto sigillato di {set} è un "{product}" nei file.',
+    },
+    "sealed_none": {
+        "en": "no sealed product of {set} in the files",
+        "fr": "aucun produit scellé de {set} dans les fichiers",
+        "es": "ningún producto sellado de {set} en los archivos",
+        "it": "nessun prodotto sigillato di {set} nei file",
+    },
+    "product_tag": {
+        "en": ", {lang} product",
+        "fr": ", produit {lang}",
+        "es": ", producto {lang}",
+        "it": ", prodotto {lang}",
+    },
+    "product_tag_unknown": {
+        "en": ", language unknown product",
+        "fr": ", produit de langue inconnue",
+        "es": ", producto de idioma desconocido",
+        "it": ", prodotto di lingua sconosciuta",
+    },
+    # ---- the flags of prices.py (see FLAG_PATTERNS) ----------------------
+    "flag_no_price_row": {
+        "en": "no price row: nothing listed or sold recently",
+        "fr": "pas de ligne de prix : rien en vente ni vendu récemment",
+        "es": "sin línea de precio: nada a la venta ni vendido hace poco",
+        "it": "nessuna riga di prezzo: niente in vendita né venduto di recente",
+    },
+    "flag_low_is_ask": {
+        "en": "no recent sales: the low is an asking price, not a sale",
+        "fr": "aucune vente récente : le prix bas est un prix demandé, pas une vente",
+        "es": "sin ventas recientes: el precio bajo es un precio pedido, no una venta",
+        "it": "nessuna vendita recente: il prezzo basso è un prezzo richiesto, non una vendita",
+    },
+    "flag_ask_above": {
+        "en": "lowest ask is {pct}% above market: few copies listed",
+        "fr": "le prix demandé le plus bas est {pct} % au-dessus du marché : peu d'exemplaires en vente",
+        "es": "el precio pedido más bajo está un {pct}% por encima del mercado: pocas copias a la venta",
+        "it": "il prezzo richiesto più basso è del {pct}% sopra il mercato: poche copie in vendita",
+    },
+    "flag_ask_far_below": {
+        "en": "lowest ask is far below market: check the condition or a wrong listing",
+        "fr": "le prix demandé le plus bas est très en dessous du marché : vérifiez l'état, ou une annonce "
+              "erronée",
+        "es": "el precio pedido más bajo está muy por debajo del mercado: revisa el estado o un anuncio erróneo",
+        "it": "il prezzo richiesto più basso è molto sotto il mercato: verifica la condizione o un annuncio "
+              "sbagliato",
+    },
+    "flag_no_trend": {
+        "en": "no trend price: no usable sales data",
+        "fr": "pas de prix de tendance : aucune donnée de vente utilisable",
+        "es": "sin precio de tendencia: ningún dato de ventas utilizable",
+        "it": "nessun prezzo di tendenza: nessun dato di vendita utilizzabile",
+    },
+    "flag_no_avg7": {
+        "en": "no 7-day average: few or no sales this week",
+        "fr": "pas de moyenne sur 7 jours : peu ou pas de ventes cette semaine",
+        "es": "sin media de 7 días: pocas o ninguna venta esta semana",
+        "it": "nessuna media a 7 giorni: poche o nessuna vendita questa settimana",
+    },
+    "flag_avg_differ": {
+        "en": "avg7 and avg30 differ by {pct}%: moving or thin market",
+        "fr": "avg7 et avg30 diffèrent de {pct} % : marché qui bouge ou trop mince",
+        "es": "avg7 y avg30 difieren un {pct}%: mercado en movimiento o escaso",
+        "it": "avg7 e avg30 differiscono del {pct}%: mercato in movimento o scarso",
+    },
+    "flag_cm_ask_above": {
+        "en": "lowest ask {amount} is above trend: few copies listed",
+        "fr": "le prix demandé le plus bas, {amount}, est au-dessus de la tendance : peu d'exemplaires en vente",
+        "es": "el precio pedido más bajo, {amount}, está por encima de la tendencia: pocas copias a la venta",
+        "it": "il prezzo richiesto più basso, {amount}, è sopra la tendenza: poche copie in vendita",
+    },
+    "flag_cm_ask_below": {
+        "en": "lowest ask {amount} is far below trend: check the condition or a wrong listing",
+        "fr": "le prix demandé le plus bas, {amount}, est très en dessous de la tendance : vérifiez l'état, ou "
+              "une annonce erronée",
+        "es": "el precio pedido más bajo, {amount}, está muy por debajo de la tendencia: revisa el estado o un "
+              "anuncio erróneo",
+        "it": "il prezzo richiesto più basso, {amount}, è molto sotto la tendenza: verifica la condizione o un "
+              "annuncio sbagliato",
+    },
 }
-WHY_ONE = "this code has one version and one printing"
-WHY_SEALED = "set, product and language named by the user"
+
+# The flags prices.py writes on a row, read back into the table. A flag that matches none of these
+# stays as prices.py wrote it.
+_AMOUNT_RE = r"(?P<amount>\d{1,3}(?:,\d{3})*(?:\.\d+)? [A-Z]{3})"
+FLAG_PATTERNS = [
+    (re.compile(r"^no price row: nothing listed or sold recently$"), "flag_no_price_row"),
+    (re.compile(r"^no recent sales: the low is an asking price, not a sale$"), "flag_low_is_ask"),
+    (re.compile(r"^lowest ask is (?P<pct>-?\d+)% above market: few copies listed$"), "flag_ask_above"),
+    (re.compile(r"^lowest ask is far below market: check the condition or a wrong listing$"), "flag_ask_far_below"),
+    (re.compile(r"^no trend price: no usable sales data$"), "flag_no_trend"),
+    (re.compile(r"^no 7-day average: few or no sales this week$"), "flag_no_avg7"),
+    (re.compile(r"^avg7 and avg30 differ by (?P<pct>-?\d+)%: moving or thin market$"), "flag_avg_differ"),
+    (re.compile(r"^lowest ask " + _AMOUNT_RE + r" is above trend: few copies listed$"), "flag_cm_ask_above"),
+    (re.compile(r"^lowest ask " + _AMOUNT_RE + r" is far below trend: check the condition or a wrong listing$"),
+     "flag_cm_ask_below"),
+]
+CM_LADDER_LABEL = re.compile(r"^expansion (?P<expansion>\S+) printing (?P<position>\d+) of (?P<count>\d+)$")
+
+LANG_KEYS = {"en": "lang_en", "jp": "lang_jp", "chinese": "lang_chinese", "korean": "lang_korean",
+             "french": "lang_french", "thai": "lang_thai", "other": "lang_other",
+             "simplified chinese": "lang_simplified_chinese", "traditional chinese": "lang_traditional_chinese"}
+
+
+class Words(object):
+    """The fixed sentences of the block in one reply language: words("next_lang"), words("no_data", reason=...)."""
+
+    def __init__(self, lang="en"):
+        self.lang = lang if lang in REPLY_LANGS else "en"
+
+    def __call__(self, key, **values):
+        return TEXT[key][self.lang].format(**values)
+
+    def data(self, day):
+        """'data 2026-12-20', or 'data unknown' when the date of the file is not known."""
+        if not day or day == "unknown":
+            return self("data_unknown")
+        return self("data_of", day=day)
+
+    def days(self, days):
+        if len(days) == 1:
+            return self.data(days[0])
+        return self("data_span", first=days[0], last=days[-1])
+
+    def language(self, code):
+        key = LANG_KEYS.get(code)
+        return self(key) if key else code
+
+    def flag(self, text):
+        for pattern, key in FLAG_PATTERNS:
+            m = pattern.match(text)
+            if m:
+                return self(key, **m.groupdict())
+        return text
+
+    def flags(self, flags):
+        return [self.flag(f) for f in flags]
+
+    def ladder_label(self, text):
+        m = CM_LADDER_LABEL.match(text or "")
+        return self("ladder_cm_label", **m.groupdict()) if m else text
+
+    def market(self, name):
+        return self("cm_unknown_market") if name == "Cardmarket language unknown" else name
+
+
+EN = Words("en")
+NO_NETWORK = EN("no_network")
+GRADED_NO_DATA = EN("graded_no_data")
+OTHER_NO_DATA = EN("other_no_data")
+VINTAGE_NO_DATA = EN("vintage_no_data")
+JP_NO_SET = EN("jp_no_set")
+JP_NO_ART = EN("jp_no_art")
+NOT_PAIRED = EN("not_paired")
+NO_CHEAPEST = EN("no_cheapest")
+OPEN_LINKS = EN("open_links")
+OPEN_CM = EN("open_cm")
+NO_REFERENCE = EN("no_reference")
+MEDIAN_REFERENCE = EN("median_reference")
+SHIPPING = EN("shipping")
+FOR_REFERENCE = EN("for_reference")
+OLD_DATA = EN("old_data")
+
+NEXT_BOTH = EN("next_both")
+NEXT_VERSION = EN("next_version")
+NEXT_ART_WORDS = EN("next_art_words")
+NEXT_LANG = EN("next_lang")
+NEXT_SALES = EN("next_sales")
+NEXT_THIN = EN("next_thin")
+NEXT_WIDE = EN("next_wide")
+NEXT_UNDATED = EN("next_undated")
+NEXT_CONDITION = EN("next_condition")
+NEXT_DEAL = EN("next_deal")
+NEXT_CODE = EN("next_code")
+NEXT_SEALED = EN("next_sealed")
+
+WHY_KEYS = {"user": "why_user", "listing": "why_listing", "slab": "why_slab", "photo": "why_photo"}
+WHY = dict((who, EN(key)) for who, key in WHY_KEYS.items())
+WHY_ONE = EN("why_one")
+WHY_SEALED = EN("why_sealed")
 
 # The words people write for an art, and the variant name prices.py gives the TCGplayer row.
 ART_SYNONYMS = {
@@ -147,9 +1026,7 @@ UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
 """.split())
 COUNTRY_ALIASES = {"UK": "GB", "EL": "GR"}  # the codes the EU itself uses for these two
 
-LANG_NAMES = {"en": "English", "jp": "Japanese", "chinese": "Chinese", "korean": "Korean",
-              "french": "French", "thai": "Thai", "other": "another language",
-              "simplified chinese": "Simplified Chinese", "traditional chinese": "Traditional Chinese"}
+LANG_NAMES = dict((code, EN(key)) for code, key in LANG_KEYS.items())
 
 STATED = "Stated by the user, a listing, a photo or a slab label: leave it out when nobody stated it."
 
@@ -181,8 +1058,10 @@ def amount(d, cur):
     return "{} {}".format(prices.money(d), cur)
 
 
-def avg_text(name, d):
-    return "{} {}".format(name, amount(d, "EUR")) if d is not None else "no {}".format(name)
+def avg_text(name, d, words=EN):
+    if d is None:
+        return words("avg_none", field=name)
+    return words("avg", field=name, amount=amount(d, "EUR"))
 
 
 def as_date(text):
@@ -222,12 +1101,13 @@ def first_sentence(text):
     return re.split(r"(?<=[A-Za-z)])\.\s", text)[0].rstrip(".")
 
 
-def reason_of(err, host):
-    """The reason printed after 'no data: ' when a source could not be read."""
+def reason_of(err, host, words=EN):
+    """The reason printed after 'no data: ' when a source could not be read. Another problem keeps the
+    words of the tool that raised it."""
     if isinstance(err, prices.NoNetwork):
-        return "{} could not be reached. Allow it, then run again".format(host)
+        return words("host_unreachable", host=host)
     if isinstance(err, prices.CacheMiss):
-        return "{} is not in the cache, run once without --offline".format(host)
+        return words("host_not_cached", host=host)
     return first_sentence(err) or err.__class__.__name__
 
 
@@ -280,10 +1160,20 @@ class Parser(argparse.ArgumentParser):
         raise UsageError("{}. Run bounty.py --help for the flags.".format(message))
 
 
+def reply_value(text):
+    lang = (text or "").strip().lower()
+    if lang not in REPLY_LANGS:
+        raise argparse.ArgumentTypeError("use en, fr, es or it, not {!r}".format(text))
+    return lang
+
+
 def common_flags(p):
+    p.add_argument("--reply", default="en", type=reply_value, metavar="en|fr|es|it",
+                   help="the language the user writes in: the sentences of the block follow it. en (the "
+                        "default), fr, es or it. Labels, amounts, dates, codes, names and addresses stay as they are")
     p.add_argument("--offline", action="store_true", help="read the price cache only, open no connection")
     p.add_argument("--json", action="store_true",
-                   help="one JSON object: block (the text), label, candidates, pages, links, next")
+                   help="one JSON object: block (the text), label, candidates, pages, links, next, reply")
     p.add_argument("-h", "--help", action="store_true", help="show this help")
 
 
@@ -356,7 +1246,8 @@ def main_help():
         "The one command of the bounty skill. Pass what the user said as flags, then print the",
         "output as it is: it is the whole reply. Each flag carries a fact stated by the user, a",
         "listing, a photo or a slab label: leave it out when nobody stated it.",
-        "Common flags: --offline (read the price cache only), --json, --help.",
+        "Common flags: --reply en|fr|es|it (the language of the sentences, en by default),",
+        "--offline (read the price cache only), --json, --help.",
         "bounty.py card --help, bounty.py name --help and bounty.py sealed --help list the flags.",
         "",
         "Exit codes: 0 a block was printed; 2 a usage error, in one line; 1 an unexpected problem.",
@@ -489,10 +1380,11 @@ def load_card_list():
         return None, first_sentence(e) or e.__class__.__name__
 
 
-def card_list_date(ix):
-    if ix is None:
-        return "unknown date"
-    return str(ix.meta.get("generated") or "unknown date")[:10]
+def card_list_date(ix, words=EN):
+    generated = ix.meta.get("generated") if ix is not None else None
+    if not generated:
+        return words("unknown_date")
+    return str(generated)[:10]
 
 
 def set_label(ix, set_key):
@@ -610,22 +1502,21 @@ def sale_number(value, cur):
     return exact_money(value, cur).rsplit(" ", 1)[0]
 
 
-def last_sales_line(comps):
+def last_sales_line(comps, words=EN):
     if comps is None:
-        return "Last sales: " + NOT_CHECKED
+        return words("sales_not_checked")
     cur = comps["currency"]
     call = comps["call"]
     if call == "usable":
         count = comps["count_recent"] if comps.get("built_on") == "recent" else comps["count"]
-        return "Last sales: {}, {} sales from {} to {}, user-supplied".format(
-            exact_money(comps["median"], cur), count, comps["oldest"], comps["newest"])
+        return words("sales_usable", median=exact_money(comps["median"], cur), count=count,
+                     oldest=comps["oldest"], newest=comps["newest"])
     if call == "thin":
-        return "Last sales: {} to {}, {} sales: thin market, no price".format(
-            sale_number(comps["low"], cur), exact_money(comps["high"], cur), comps["count"])
+        return words("sales_thin", low=sale_number(comps["low"], cur), high=exact_money(comps["high"], cur),
+                     count=comps["count"])
     if call == "wide":
-        return "Last sales: {} to {}: check first".format(sale_number(comps["low"], cur),
-                                                         exact_money(comps["high"], cur))
-    return "Last sales: dates missing, no price yet"
+        return words("sales_wide", low=sale_number(comps["low"], cur), high=exact_money(comps["high"], cur))
+    return words("sales_undated")
 
 
 def usable(comps):
@@ -689,6 +1580,7 @@ class CardBlock(object):
         self.card = card
         self.net = net
         self.preface = preface
+        self.t = Words(getattr(opts, "reply", "en"))
         self.lang = pick_language(opts.lang) if opts.lang else None
         self.kind = lang_kind(self.lang)
         if opts.grade and opts.raw:
@@ -763,13 +1655,16 @@ class CardBlock(object):
 
     def tcg_reason(self):
         if "tcg" in self.errors:
-            return reason_of(self.errors["tcg"], TCG_HOST)
-        return "no TCGplayer printing of {} in the groups read".format(self.card["code"])
+            return reason_of(self.errors["tcg"], TCG_HOST, self.t)
+        return self.t("tcg_no_printing", code=self.card["code"])
 
     def cm_reason(self):
         if "cm" in self.errors:
-            return reason_of(self.errors["cm"], CM_HOST)
-        return "no Cardmarket row of {}".format(self.card["code"])
+            return reason_of(self.errors["cm"], CM_HOST, self.t)
+        return self.t("cm_no_row", code=self.card["code"])
+
+    def no_data(self, reason):
+        return self.t("no_data", reason=reason)
 
     def tcg_rows(self):
         return list(self.g["tcg_rows"]) if self.tcg_ok() else []
@@ -804,7 +1699,7 @@ class CardBlock(object):
 
     def old(self, day):
         d = as_date(day)
-        return OLD_DATA if d is not None and (self.today - d).days > OLD_AFTER_DAYS else ""
+        return self.t("old_data") if d is not None and (self.today - d).days > OLD_AFTER_DAYS else ""
 
     # ---- candidates -----------------------------------------------------
     def english(self):
@@ -827,7 +1722,7 @@ class CardBlock(object):
                 self.set_matched = True
             else:
                 self.set_matched = False
-                notes.append('No TCGplayer printing carries the set "{}".'.format(self.set_shown))
+                notes.append(self.t("note_no_set_tcg", set=self.set_shown))
         if self.art:
             target = art_target(self.art)
             exact = [r for r in rows if art_key(r["variant"]) == art_key(target)]
@@ -839,11 +1734,10 @@ class CardBlock(object):
                 # "SP" when the set has "SP Silver" and "SP Gold" only: the words fit them, name none
                 rows = longer
                 self.art_matched = False
-                notes.append('No TCGplayer printing is named "{}" alone: the candidates are the printings whose '
-                             'name holds these words and more.'.format(self.art))
+                notes.append(self.t("note_longer", art=self.art))
             else:
                 self.art_matched = False
-                notes.append('No TCGplayer printing carries the words "{}".'.format(self.art))
+                notes.append(self.t("note_no_words", art=self.art))
         return rows, notes
 
     def japanese(self):
@@ -863,11 +1757,10 @@ class CardBlock(object):
             sets = []
             for e in exps:
                 name = exps[e][0].get("set") or "?"
-                name = "a promo expansion" if name in ("MIXED", "P") else show_set(name)
+                name = self.t("promo_expansion") if name in ("MIXED", "P") else show_set(name)
                 if name not in sets:
                     sets.append(name)
-            notes.append('No Cardmarket Japanese printing carries the set "{}". The Japanese printings of {} are '
-                         'in: {}.'.format(self.set_shown, self.card["code"], ", ".join(sets)))
+            notes.append(self.t("note_no_set_jp", set=self.set_shown, code=self.card["code"], sets=", ".join(sets)))
         return exps, kept, notes
 
     def cm_english_count(self):
@@ -942,30 +1835,29 @@ class CardBlock(object):
         if self.named and self.page is not None:
             self.label = "confirmed"
         elif self.named:
-            self.label = "ASSUMED: " + (WHY_ONE if unique else WHY[self.o.said_by])
+            self.label = "ASSUMED: " + self.t("why_one" if unique else WHY_KEYS[self.o.said_by])
         else:
             self.label = "not settled"
 
     # ---- part 1 ---------------------------------------------------------
     def language_word(self):
-        return LANG_NAMES.get(self.lang, self.lang) if self.lang else None
+        return self.t.language(self.lang) if self.lang else None
 
     def state_word(self):
         if self.graded:
             return self.grade
-        if self.o.raw:
-            return "raw, " + (self.condition or "condition unknown")
-        return "raw (assumed), " + (self.condition or "condition unknown")
+        word = self.t("word_raw") if self.o.raw else self.t("word_raw_assumed")
+        return word + ", " + (self.condition or self.t("condition_unknown"))
 
     def card_name(self):
         names = self.card["names"]
         if len(names) == 1:
             return names[0]
         if len(names) > 1:
-            return "({} different cards carry this code)".format(len(names))
+            return self.t("names_many", count=len(names))
         if self.g is not None and self.g.get("name"):
             return self.g["name"]
-        return "(name not in the card list)"
+        return self.t("name_missing")
 
     def printing_set(self):
         """The set shown in line 1: the set given, else the set of the named printing."""
@@ -1000,11 +1892,11 @@ class CardBlock(object):
         if self.graded:
             out.append(self.grade)
         elif self.o.raw:
-            out.append("raw")
+            out.append(self.t("word_raw"))
         if self.condition:
             out.append(self.condition)
         if self.page is not None:
-            out.append("page " + self.page["slug"])
+            out.append(self.t("page_fact", slug=self.page["slug"]))
         return out
 
     def lookalikes(self):
@@ -1014,7 +1906,7 @@ class CardBlock(object):
         if not self.named or self.kind != "en" or not self.read_prices:
             return ""
         if self.row is None:
-            return " Look-alikes: no data."
+            return " " + self.t("lookalikes_no_data")
         out = []
         for r in self.tcg_rows():
             if r is self.row:
@@ -1022,28 +1914,26 @@ class CardBlock(object):
             same_art = r["variant"] == self.row["variant"] and r["group"] != self.row["group"]
             if not (same_art or longer_name(r["variant"], self.row["variant"])):
                 continue
-            day = self.tcg_date_of(r)
+            data = self.t.data(self.tcg_date_of(r))
+            name = dict(variant=variant_name(r), group=r["group"])
             if self.graded:
-                out.append("Look-alike: the {} of {}.".format(variant_name(r), r["group"]))
+                out.append(self.t("lookalike_graded", **name))
             elif r["market"] is None and r["low"] is not None:
-                out.append("Look-alike: the {} of {} (no recent sales on TCGplayer, lowest asking price {}, "
-                           "data {}).".format(variant_name(r), r["group"], amount(r["low"], "USD"), day))
+                out.append(self.t("lookalike_low", amount=amount(r["low"], "USD"), data=data, **name))
             elif r["market"] is None:
-                out.append("Look-alike: the {} of {} (no recent sales on TCGplayer, data {}).".format(
-                    variant_name(r), r["group"], day))
+                out.append(self.t("lookalike_none", data=data, **name))
             else:
-                out.append("Look-alike: the {} of {} ({}, TCGplayer market price, data {}).".format(
-                    variant_name(r), r["group"], amount(r["market"], "USD"), day))
+                out.append(self.t("lookalike_market", amount=amount(r["market"], "USD"), data=data, **name))
         return (" " + " ".join(out)) if out else ""
 
     def versions_line(self):
         n = len(self.card["versions"])
         if self.ix is None:
-            return "The card list could not be read: {}.".format(self.list_problem)
+            return self.t("list_unreadable", problem=self.list_problem)
         if n == 0:
-            text = "This code is not in the card list."
+            text = self.t("code_not_listed")
         else:
-            text = "{} version{} of this code in the card list.".format(n, "" if n == 1 else "s")
+            text = self.t("versions_one" if n == 1 else "versions_many", count=n)
         return text + self.lookalikes()
 
     def candidate_set_codes(self):
@@ -1092,7 +1982,7 @@ class CardBlock(object):
         if self.ix is None:
             return []
         if self.label == "confirmed":
-            return ["Page: " + self.page["url"]]
+            return [self.t("page_line", url=self.page["url"])]
         versions = self.card["versions"]
         if not versions:
             return []
@@ -1103,7 +1993,7 @@ class CardBlock(object):
         keys = [k for k in by_set if wanted is None or k in wanted] or list(by_set)
         out = []
         for k in keys:
-            out.append("Pages to compare ({}):".format(set_label(self.ix, k)))
+            out.append(self.t("pages_to_compare", set=set_label(self.ix, k)))
             out.extend(v["url"] for v in by_set[k])
         return out
 
@@ -1115,7 +2005,7 @@ class CardBlock(object):
         if not self.named:
             facts = self.facts()
             if facts:
-                lines.append("You said: {}.".format(", ".join(facts)))
+                lines.append(self.t("you_said", facts=", ".join(facts)))
         lines.extend(self.notes)
         lines.append(self.versions_line())
         lines.extend(self.page_lines())
@@ -1134,85 +2024,88 @@ class CardBlock(object):
     def tcg_line(self, row, name):
         day = self.tcg_date_of(row)
         if row["market"] is None:
-            text = "no recent sales   TCGplayer market price, {}, data {}".format(name, day)
+            text = self.t("tcg_no_sales", name=name, data=self.t.data(day))
         else:
-            text = "{}   TCGplayer market price = recent sales average, {}, data {}".format(
-                amount(row["market"], "USD"), name, day)
+            text = self.t("tcg_market", amount=amount(row["market"], "USD"), name=name, data=self.t.data(day))
         text += self.old(day)
         flags = [f for f in row.get("flags") or [] if not f.startswith("no recent sales")]
         if flags:
-            text += "; " + "; ".join(flags)
+            text += "; " + "; ".join(self.t.flags(flags))
         return text
 
     def cm_line(self, r, name):
         day = self.cm_date()
         if r["trend"] is None:
-            text = "no recent sales   Cardmarket trend, {}, data {}".format(name, day)
+            text = self.t("cm_no_sales", name=name, data=self.t.data(day))
         else:
-            text = "{}   Cardmarket trend ({}, {}), {}, data {}".format(
-                amount(r["trend"], "EUR"), avg_text("avg7", r.get("avg7")), avg_text("avg30", r.get("avg30")),
-                name, day)
+            text = self.t("cm_trend", amount=amount(r["trend"], "EUR"), avg7=avg_text("avg7", r.get("avg7"), self.t),
+                          avg30=avg_text("avg30", r.get("avg30"), self.t), name=name, data=self.t.data(day))
         text += self.old(day)
         flags = [f for f in r.get("flags") or [] if not f.startswith("no trend price")]
         if flags:
-            text += "; " + "; ".join(flags)
+            text += "; " + "; ".join(self.t.flags(flags))
         return text
 
     def regions(self, tcg_lines, cm_lines):
         """The user's region first; the other region ends with ', for reference' when the country is known."""
         first, second = (cm_lines, tcg_lines) if self.cm_first else (tcg_lines, cm_lines)
         if self.country:
-            second = [line + FOR_REFERENCE for line in second]
+            second = [line + self.t("for_reference") for line in second]
         return first + second
 
     def english_lines(self, row, candidate=False):
         """The two region lines of one English printing (or candidate)."""
         if self.no_network():
-            return [NO_NETWORK]
+            return [self.t("no_network")]
         if row is None:
-            tcg = ["no data: " + self.tcg_reason()]
-            cm = ["no data: " + self.cm_reason()] if "cm" in self.errors else [NOT_PAIRED]
+            tcg = [self.no_data(self.tcg_reason())]
+            cm = [self.no_data(self.cm_reason())] if "cm" in self.errors else [self.t("not_paired")]
             return self.regions(tcg, cm)
-        word = ("English candidate" if self.kind is None else "candidate") if candidate else "printing"
-        label = '{} "{}" of {}'.format(word, variant_name(row), row["group"])
+        word = ("label_en_candidate" if self.kind is None else "label_candidate") if candidate else "label_printing"
+        label = self.t(word, variant=variant_name(row), group=row["group"])
         tcg = [self.tcg_line(row, label)]
         if not self.cm_ok():
-            cm = ["no data: " + self.cm_reason()]
+            cm = [self.no_data(self.cm_reason())]
         else:
             r = self.paired(row)
             if r is not None:
-                rank = "printing {} of {} paired by rank".format(r["position"], r["count"])
+                rank = self.t("rank", position=r["position"], count=r["count"])
                 cm = [self.cm_line(r, (label + ", " + rank) if candidate else rank)]
             elif candidate:
-                cm = ["no data: no Cardmarket row is paired with " + label]
+                cm = [self.t("not_paired_with", label=label)]
             elif self.fx is None and self.fx_error is not None:
-                cm = [NOT_PAIRED + " (no FX rate to check the pairing)"]
+                cm = [self.t("not_paired_fx")]
             else:
-                cm = [NOT_PAIRED]
+                cm = [self.t("not_paired")]
         return self.regions(tcg, cm)
+
+    def jp_no_row(self, in_set=False):
+        """The reason: no Japanese row of this code (in the set given)."""
+        if in_set and self.set_shown:
+            return self.t("jp_no_row_in", code=self.card["code"], set=self.set_shown)
+        return self.t("jp_no_row", code=self.card["code"])
+
+    def jp_where(self, key, r, rows):
+        where = self.t(key, position=r["position"], count=r["count"], set=r.get("set") or "?")
+        if len(rows) > 1:
+            where += self.t("not_matched")
+        return where
 
     def japanese_lines(self, exp_id):
         if self.no_network():
-            return [NO_NETWORK]
+            return [self.t("no_network")]
         if self.exps is None or exp_id is None:
             if "cm" in self.errors:
-                return ["no data: " + self.cm_reason()]
-            where = " in {}".format(self.set_shown) if self.set_shown else ""
-            return ["no data: no Cardmarket row of a Japanese printing of {}{}".format(self.card["code"], where)]
+                return [self.no_data(self.cm_reason())]
+            return [self.no_data(self.jp_no_row(in_set=True))]
         rows = self.exps[exp_id]
-        out = []
-        for r in rows:
-            where = "Japanese printing {} of {} of {}".format(r["position"], r["count"], r.get("set") or "?")
-            if len(rows) > 1:
-                where += ", not matched to an art by the tool"
-            out.append(self.cm_line(r, where))
-        return out
+        return [self.cm_line(r, self.jp_where("jp_printing", r, rows)) for r in rows]
 
     def ladder_lines(self, cands):
         """Every line of THE LADDER of prices.py (prices.ladder_groups), in its order, over the
         candidates when a word or a set narrowed them. An English card has no Japanese line."""
         if self.no_network():
-            return [NO_NETWORK]
+            return [self.t("no_network")]
         out = []
         all_tcg = self.tcg_rows()
         langs = [x for x in prices.LANG_TITLES if not (self.kind == "en" and x == "JP")]
@@ -1229,19 +2122,19 @@ class CardBlock(object):
             if name != "TCGplayer":
                 continue
             if not self.tcg_ok():
-                out.append("TCGplayer: no data: " + self.tcg_reason())
+                out.append(self.t("market_no_data", market="TCGplayer", reason=self.tcg_reason()))
             else:
                 out.append(self.span_line(name, rows, key, cur, label_fn))
         if not self.cm_ok():
-            out.append("Cardmarket: no data: " + self.cm_reason())
+            out.append(self.t("market_no_data", market="Cardmarket", reason=self.cm_reason()))
             return out
         if not cm_tied:
-            out.append("Cardmarket: no data: a promo group among these printings has no set, so no "
-                       "Cardmarket row can be tied to them")
+            out.append(self.t("market_no_data", market="Cardmarket", reason=self.t("ladder_promo")))
             return out
         names = [n for n in groups if n != "TCGplayer"]
         if not names:
-            out.append("Cardmarket: no data: no printing of {} in the files read".format(self.card["code"]))
+            out.append(self.t("market_no_data", market="Cardmarket",
+                              reason=self.t("ladder_no_printing", code=self.card["code"])))
         for name in names:
             rows, key, label_fn, cur = groups[name]
             out.append(self.span_line(name, rows, key, cur, label_fn))
@@ -1250,60 +2143,54 @@ class CardBlock(object):
     def japanese_not_settled(self):
         """Part 2 of a Japanese card that is not settled: no row, and why."""
         if self.no_network():
-            return NO_NETWORK
+            return self.t("no_network")
         if not self.cm_ok():
-            return "no data: " + self.cm_reason()
+            return self.no_data(self.cm_reason())
         if not self.set_norm:
-            return JP_NO_SET
+            return self.t("jp_no_set")
         if not self.exps:
-            return "no data: no Cardmarket row of a Japanese printing of {}".format(self.card["code"])
+            return self.no_data(self.jp_no_row())
         if not self.jp_kept:
-            return "no data: no Cardmarket row of a Japanese printing of {} in {}".format(
-                self.card["code"], self.set_shown)
-        return JP_NO_ART
+            return self.no_data(self.jp_no_row(in_set=True))
+        return self.t("jp_no_art")
 
     def japanese_candidate_lines(self):
         """Part 2 of a card whose language is open: the Japanese side next to the English candidates,
         with the rules of a Japanese card (rows only once the set, and the art or the page, are known)."""
         if self.no_network():
             return []
+        side = lambda line: self.t("japanese_side", line=line)  # noqa: E731
         if not self.cm_ok():
-            return ["Japanese: no data: " + self.cm_reason()]
+            return [side(self.no_data(self.cm_reason()))]
         if not self.exps:
-            return ["Japanese: no data: no Cardmarket row of a Japanese printing of {}".format(self.card["code"])]
+            return [side(self.no_data(self.jp_no_row()))]
         if not self.set_norm:
-            return ["Japanese: " + JP_NO_SET]
+            return [side(self.t("jp_no_set"))]
         if not self.jp_kept:
-            return ["Japanese: no data: no Cardmarket row of a Japanese printing of {} in {}".format(
-                self.card["code"], self.set_shown)]
+            return [side(self.no_data(self.jp_no_row(in_set=True)))]
         exp = self.jp_kept[0]
         if len(self.jp_kept) > 1 or not (self.art or self.page or len(self.exps[exp]) == 1):
-            return ["Japanese: " + JP_NO_ART]
+            return [side(self.t("jp_no_art"))]
         rows = self.exps[exp]
-        out = []
-        for r in rows:
-            where = "Japanese candidate, printing {} of {} of {}".format(r["position"], r["count"], r.get("set") or "?")
-            if len(rows) > 1:
-                where += ", not matched to an art by the tool"
-            out.append(self.cm_line(r, where))
-        return out
+        return [self.cm_line(r, self.jp_where("jp_candidate", r, rows)) for r in rows]
 
     def span_line(self, market, rows, key, cur, label_fn):
         span = prices.ladder_span(rows, key, label_fn, cur)
+        market = self.t.market(market)
         if not rows:
-            return "{}: no data: no printing of {} in the files read".format(market, self.card["code"])
+            return self.t("market_no_data", market=market, reason=self.t("ladder_no_printing", code=self.card["code"]))
         if span is None:
-            return "{}: no data: none of the {} printings has a price".format(market, len(rows))
+            return self.t("market_no_data", market=market, reason=self.t("ladder_no_price", count=len(rows)))
         if key == "market":
             days = sorted(set(self.tcg_date_of(r) for r in rows))
-            kind = "market prices"
+            kind = self.t("kind_market")
         else:
             days = [self.cm_date()]
-            kind = "trend prices"
-        when = days[0] if len(days) == 1 else "{} to {}".format(days[0], days[-1])
-        return "{}: {} ({}) to {} ({}), {} printings: no single price ({}, data {}{})".format(
-            market, amount(span["low"], cur), span["low_label"], amount(span["high"], cur), span["high_label"],
-            span["printings"], kind, when, self.old(days[0]))
+            kind = self.t("kind_trend")
+        return self.t("ladder_span", market=market, low=amount(span["low"], cur),
+                      low_label=self.t.ladder_label(span["low_label"]), high=amount(span["high"], cur),
+                      high_label=self.t.ladder_label(span["high_label"]), count=span["printings"], kind=kind,
+                      data=self.t.days(days), old=self.old(days[0]))
 
     def raw_lines(self):
         """The price lines of the raw printing that is named, English or Japanese."""
@@ -1315,11 +2202,11 @@ class CardBlock(object):
         era = self.card["era"]
         if not self.named:
             if self.graded:
-                lines = [GRADED_NO_DATA]
+                lines = [self.t("graded_no_data")]
             elif era == "vintage":
-                lines = [VINTAGE_NO_DATA]
+                lines = [self.t("vintage_no_data")]
             elif self.kind == "other":
-                lines = [OTHER_NO_DATA]
+                lines = [self.t("other_no_data")]
             elif self.kind == "jp":
                 lines = [self.japanese_not_settled()]
             else:
@@ -1334,16 +2221,16 @@ class CardBlock(object):
                     narrowed = cands if (cands is not None and len(cands) < len(self.tcg_rows())) else None
                     lines = self.ladder_lines(narrowed)
         elif era == "vintage":
-            lines = [VINTAGE_NO_DATA]
+            lines = [self.t("vintage_no_data")]
         elif self.kind == "other":
-            lines = [OTHER_NO_DATA]
+            lines = [self.t("other_no_data")]
         elif self.graded:
-            lines = [GRADED_NO_DATA]
+            lines = [self.t("graded_no_data")]
             if self.o.with_raw:
-                lines.extend(RAW_PREFIX + line for line in self.raw_lines())
+                lines.extend(self.t("raw_copy", line=line) for line in self.raw_lines())
         else:
             lines = self.raw_lines()
-        lines.append(last_sales_line(self.comps))
+        lines.append(last_sales_line(self.comps, self.t))
         return lines
 
     # ---- part 3 ---------------------------------------------------------
@@ -1353,32 +2240,31 @@ class CardBlock(object):
     def part_three(self):
         """(lines, opens the Cardmarket link, opens every asking link)."""
         if not self.named:
-            return [NO_CHEAPEST], False, False
-        reference = MEDIAN_REFERENCE if usable(self.comps) else NO_REFERENCE
+            return [self.t("no_cheapest")], False, False
+        reference = self.t("median_reference") if usable(self.comps) else self.t("no_reference")
         if not self.english_priced() or self.row is None:
-            return [OPEN_LINKS, reference], False, True
+            return [self.t("open_links"), reference], False, True
         row = self.row
-        lines = [OPEN_CM] if self.cm_first else []
-        ending = SHIPPING if (self.cm_first or self.abroad) else ""
+        lines = [self.t("open_cm")] if self.cm_first else []
+        ending = self.t("shipping") if (self.cm_first or self.abroad) else ""
         flags = list(row.get("flags") or [])
         day = self.tcg_date_of(row)
         if row["low"] is None:
-            lines.append("no data: no copy listed on TCGplayer in the file, data {}{}{}".format(
-                day, self.old(day), ending))
+            lines.append(self.t("no_copy_listed", data=self.t.data(day), old=self.old(day), ending=ending))
             if row["market"] is None:
-                lines.append(NO_REFERENCE)
+                lines.append(self.t("no_reference"))
             return lines, self.cm_first, False
-        text = "{} on TCGplayer, an asking price, data {}{}".format(amount(row["low"], "USD"), day, self.old(day))
+        text = self.t("asking", amount=amount(row["low"], "USD"), data=self.t.data(day), old=self.old(day))
         if flags:
-            text += "; " + "; ".join(flags)
+            text += "; " + "; ".join(self.t.flags(flags))
         lines.append(text + ending)
         if row["market"] is None:
-            lines.append(NO_REFERENCE)
+            lines.append(self.t("no_reference"))
         elif not flags:
             gap = (row["market"] - row["low"]) / row["market"] * 100
             whole = abs(gap).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-            lines.append("{}% {} the {} of part 2".format(whole, "under" if gap >= 0 else "over",
-                                                          amount(row["market"], "USD")))
+            lines.append(self.t("gap_under" if gap >= 0 else "gap_over", pct=whole,
+                                amount=amount(row["market"], "USD")))
         return lines, self.cm_first, False
 
     # ---- next -----------------------------------------------------------
@@ -1399,27 +2285,27 @@ class CardBlock(object):
             if r["variant"] not in names:
                 names.append(r["variant"])
         if not names:
-            return NEXT_ART_WORDS
+            return self.t("next_art_words")
         if len(names) == 1:
-            return NEXT_ART.format(names[0])
-        return NEXT_ART.format(", ".join(names[:-1]) + " or " + names[-1])
+            return self.t("next_art", arts=names[0])
+        return self.t("next_art", arts=", ".join(names[:-1]) + " " + self.t("word_or") + " " + names[-1])
 
     def next_step(self):
         if not self.named:
             if self.version_open and self.lang_open:
-                return NEXT_BOTH
+                return self.t("next_both")
             if self.lang_open:
-                return NEXT_LANG
+                return self.t("next_lang")
             if self.page is not None:
                 return self.next_art()
-            return NEXT_VERSION
+            return self.t("next_version")
         if self.comps is None and self.needs_sales():
-            return NEXT_SALES
+            return self.t("next_sales")
         if self.comps is not None and not usable(self.comps):
-            return {"thin": NEXT_THIN, "wide": NEXT_WIDE}.get(self.comps["call"], NEXT_UNDATED)
+            return self.t({"thin": "next_thin", "wide": "next_wide"}.get(self.comps["call"], "next_undated"))
         if not self.graded and not self.condition:
-            return NEXT_CONDITION
-        return NEXT_DEAL
+            return self.t("next_condition")
+        return self.t("next_deal")
 
     # ---- the whole block ------------------------------------------------
     def candidates_json(self):
@@ -1446,7 +2332,7 @@ class CardBlock(object):
                             tcgplayer=cites_tcg)
         link_lines = ["{}: {}".format(l["site"], l["url"]) for l in chosen]
         if not link_lines:
-            link_lines = ["none: nothing left to open for this request"]
+            link_lines = [self.t("links_none")]
         nxt = self.next_step()
         lines = [header(self.today)]
         lines += section("1. THE CARD", self.part_one())
@@ -1457,7 +2343,7 @@ class CardBlock(object):
         text = update() if update else None
         if text:
             lines += section("UPDATE", [text])
-        lines.append(FOOTER.format(card_list_date(self.ix)))
+        lines.append(self.t("footer", date=card_list_date(self.ix, self.t)))
         pages = ([self.page["url"]] if self.label == "confirmed" else
                  [line for line in self.page_lines() if line.startswith("http")])
         return {
@@ -1480,11 +2366,11 @@ def command_card(opts, ctx, preface=None):
     return block.build(ctx["update"])
 
 
-def card_options(code, set_text, offline, as_json):
+def card_options(code, set_text, offline, as_json, reply="en"):
     return argparse.Namespace(code=code, set=set_text, art=None, lang=None, grade=None, raw=False,
                               condition=None, page=None, said_by="user", country=None, sale=None,
                               currency=None, buy=False, grader=None, cert=None, with_raw=False,
-                              offline=offline, json=as_json, help=False)
+                              offline=offline, json=as_json, help=False, reply=reply)
 
 
 def command_name(opts, ctx):
@@ -1505,34 +2391,35 @@ def command_name(opts, ctx):
     for d in results:
         if d["code"] not in codes:
             codes.append(d["code"])
+    t = ctx["words"]
     if counts["entries"] == counts["shown"] and len(codes) == 1:
-        sub = card_options(codes[0], opts.set, opts.offline, opts.json)
-        out = command_card(sub, ctx, preface="One code carries this name in the card list.")
+        sub = card_options(codes[0], opts.set, opts.offline, opts.json, t.lang)
+        out = command_card(sub, ctx, preface=t("preface_one_code"))
         out["command"] = "name"
         return out
     part1 = ["{}   [not settled]".format(words)]
     if not counts["cards"]:
-        part1.append('No card of the card list matches every word of "{}".'.format(query))
+        part1.append(t("name_no_match", query=query))
     else:
-        part1.append('{} card{} of the card list match "{}" ({} modern, {} from before 2022), {} entr{} '
-                     'once versions are grouped.'.format(
-                         counts["cards"], "" if counts["cards"] == 1 else "s", query, counts["modern_cards"],
-                         counts["vintage_cards"], counts["entries"], "y" if counts["entries"] == 1 else "ies"))
+        part1.append(t("name_count", query=query, modern=counts["modern_cards"], vintage=counts["vintage_cards"],
+                       cards=t("cards_one" if counts["cards"] == 1 else "cards_many", count=counts["cards"]),
+                       entries=t("entries_one" if counts["entries"] == 1 else "entries_many",
+                                 count=counts["entries"])))
     many = counts["entries"] > 20
     if counts["cards"] and not many:
         for d in results:
-            part1.append("{} {}, {}".format(d["code"], d.get("name") or "(no name)", set_label(ix, d["set"])))
-    nxt = NEXT_MORE_WORDS.format(counts["entries"]) if many else NEXT_CODE
+            part1.append("{} {}, {}".format(d["code"], d.get("name") or t("no_name"), set_label(ix, d["set"])))
+    nxt = t("next_more_words", count=counts["entries"]) if many else t("next_code")
     lines = [header(ctx["today"])]
     lines += section("1. THE CARD", part1)
-    lines += section("2. THE PRICE", ["not settled: no code yet"])
-    lines += section("3. CHEAPEST", [NO_CHEAPEST])
-    lines += section("LINKS", ["none yet: the code comes first"])
+    lines += section("2. THE PRICE", [t("price_no_code")])
+    lines += section("3. CHEAPEST", [t("no_cheapest")])
+    lines += section("LINKS", [t("links_no_code")])
     lines += section("NEXT", [nxt])
     text = ctx["update"]() if ctx["update"] else None
     if text:
         lines += section("UPDATE", [text])
-    lines.append(FOOTER.format(card_list_date(ix)))
+    lines.append(t("footer", date=card_list_date(ix, t)))
     return {"tool": TOOL, "command": "name", "block": "\n".join(lines), "label": "not settled",
             "settled": False,
             "candidates": [] if many else [{"code": d["code"], "name": d.get("name"), "set": set_label(ix, d["set"])}
@@ -1578,6 +2465,7 @@ def command_sealed(opts, ctx):
     ix, _problem = ctx["index"]
     net = ctx["net"]
     today = ctx["today"]
+    t = ctx["words"]
 
     data, error = None, None
     ns = argparse.Namespace(set=set_code, json=True, fx=None, currency=None, offline=opts.offline)
@@ -1612,32 +2500,33 @@ def command_sealed(opts, ctx):
 
     def old(day):
         d = as_date(day)
-        return OLD_DATA if d is not None and (today - d).days > OLD_AFTER_DAYS else ""
+        return t("old_data") if d is not None and (today - d).days > OLD_AFTER_DAYS else ""
 
     def tcg_line(r):
         day = tcg_date.get(r["group"], "unknown")
         if r.get("market_usd") is None:
-            return "no recent sales   TCGplayer market price, {}, data {}{}".format(r["name"], day, old(day))
-        return "{}   TCGplayer market price = recent sales average, {}, data {}{}".format(
-            amount(Decimal(r["market_usd"]), "USD"), r["name"], day, old(day))
+            return t("tcg_no_sales", name=r["name"], data=t.data(day)) + old(day)
+        return t("tcg_market", amount=amount(Decimal(r["market_usd"]), "USD"), name=r["name"],
+                 data=t.data(day)) + old(day)
 
     def cm_line(r, with_lang):
         tag = ""
         if with_lang:
-            tag = ", " + {"EN": "English", "JP": "Japanese"}.get(r.get("lang"), "language unknown") + " product"
+            row_lang = {"EN": "en", "JP": "jp"}.get(r.get("lang"))
+            tag = t("product_tag", lang=t.language(row_lang)) if row_lang else t("product_tag_unknown")
         if r.get("trend_eur") is None:
-            return "no recent sales   Cardmarket trend, {}{}, data {}{}".format(r["name"], tag, cm_date, old(cm_date))
-        return "{}   Cardmarket trend, {}{}, data {}{}".format(
-            amount(Decimal(r["trend_eur"]), "EUR"), r["name"], tag, cm_date, old(cm_date))
+            return t("cm_no_sales", name=r["name"] + tag, data=t.data(cm_date)) + old(cm_date)
+        return t("cm_trend_plain", amount=amount(Decimal(r["trend_eur"]), "EUR"), name=r["name"] + tag,
+                 data=t.data(cm_date)) + old(cm_date)
 
     def ordered(tcg_lines, cm_lines):
         first, second = (cm_lines, tcg_lines) if cm_first else (tcg_lines, cm_lines)
         if country:
-            second = [line + FOR_REFERENCE for line in second]
+            second = [line + t("for_reference") for line in second]
         return first + second
 
     shown_set = show_set(set_code)
-    lang_word = {"en": "English", "jp": "Japanese"}.get(lang)
+    lang_word = t.language(lang) if lang else None
     wanted_cm = {"en": ("EN",), "jp": ("JP",)}.get(lang)
     match_tcg = [r for r in tcg if target and r.get("type") == target] if lang in (None, "en") else []
     match_cm = [r for r in cmr if target and r.get("type") == target and (wanted_cm is None or r.get("lang") in wanted_cm)]
@@ -1645,42 +2534,43 @@ def command_sealed(opts, ctx):
     errors_line = None
     if data is None:
         if isinstance(error, prices.NoNetwork):
-            errors_line = NO_NETWORK
+            errors_line = t("no_network")
         else:
             failed = getattr(net, "failed", {}) or {}
             host = next(iter(failed)) if failed else ""
-            errors_line = "no data: " + (reason_of(error, host) if error is not None else "the files could not be read")
+            errors_line = t("no_data", reason=reason_of(error, host, t) if error is not None else t("files_unreadable"))
     part1, part2, part3 = [], [], []
     if settled:
-        part1.append("{} {}, {}, sealed   [ASSUMED: {}]".format(shown_set, product, lang_word, WHY_SEALED))
+        part1.append(t("sealed_one", set=shown_set, product=product, lang=lang_word)
+                     + "   [ASSUMED: {}]".format(t("why_sealed")))
         if errors_line:
             part2.append(errors_line)
             part3.append(errors_line)
         else:
             part2.extend(ordered([tcg_line(r) for r in match_tcg],
                                  [cm_line(r, False) for r in match_cm]) or
-                         ["no data: no {} product of {} in the files".format(lang_word, shown_set)])
+                         [t("no_data", reason=t("sealed_no_lang_product", lang=lang_word, set=shown_set))])
             if lang == "jp":
-                part3.append("no data: the price files hold no asking price for a Japanese product")
+                part3.append(t("sealed_no_jp_asking"))
             elif not match_tcg:
-                part3.append("no data: no TCGplayer row for this product")
+                part3.append(t("sealed_no_tcg_row"))
             for r in match_tcg:
                 day = tcg_date.get(r["group"], "unknown")
-                ending = SHIPPING if (cm_first or abroad) else ""
+                ending = t("shipping") if (cm_first or abroad) else ""
                 if r.get("low_usd") is None:
-                    part3.append("no data: no copy listed on TCGplayer in the file, data {}{}{}".format(day, old(day), ending))
+                    part3.append(t("no_copy_listed", data=t.data(day), old=old(day), ending=ending))
                 else:
-                    part3.append("{} on TCGplayer, an asking price, {}, data {}{}{}".format(
-                        amount(Decimal(r["low_usd"]), "USD"), r["name"], day, old(day), ending))
-        nxt = NEXT_DEAL
-        label = "ASSUMED: " + WHY_SEALED
+                    part3.append(t("asking_named", amount=amount(Decimal(r["low_usd"]), "USD"), name=r["name"],
+                                   data=t.data(day), old=old(day), ending=ending))
+        nxt = t("next_deal")
+        label = "ASSUMED: " + t("why_sealed")
     else:
-        part1.append("{} sealed products   [not settled]".format(shown_set))
+        part1.append(t("sealed_many", set=shown_set) + "   [not settled]")
         said = [x for x in (product, lang_word) if x]
         if said:
-            part1.append("You said: {}.".format(", ".join(said)))
+            part1.append(t("you_said", facts=", ".join(said)))
         if product and data is not None and not (match_tcg or match_cm):
-            part1.append('No sealed product of {} is a "{}" in the files.'.format(shown_set, product))
+            part1.append(t("sealed_not_product", set=shown_set, product=product))
         if errors_line:
             part2.append(errors_line)
         else:
@@ -1689,21 +2579,21 @@ def command_sealed(opts, ctx):
             if product and (match_tcg or match_cm):
                 list_tcg, list_cm = match_tcg, match_cm
             part2.extend(ordered([tcg_line(r) for r in list_tcg], [cm_line(r, True) for r in list_cm]) or
-                         ["no data: no sealed product of {} in the files".format(shown_set)])
-        part3.append(NO_CHEAPEST)
-        nxt = NEXT_SEALED
+                         [t("no_data", reason=t("sealed_none", set=shown_set))])
+        part3.append(t("no_cheapest"))
+        nxt = t("next_sealed")
         label = "not settled"
-    part2.append("Last sales: no data: the link builder covers single cards")
+    part2.append(t("sales_sealed"))
     lines = [header(today)]
     lines += section("1. THE CARD", part1)
     lines += section("2. THE PRICE", part2)
     lines += section("3. CHEAPEST", part3)
-    lines += section("LINKS", ["none: the link builder covers single cards"])
+    lines += section("LINKS", [t("links_sealed")])
     lines += section("NEXT", [nxt])
     text = ctx["update"]() if ctx["update"] else None
     if text:
         lines += section("UPDATE", [text])
-    lines.append(FOOTER.format(card_list_date(ix)))
+    lines.append(t("footer", date=card_list_date(ix, t)))
     return {"tool": TOOL, "command": "sealed", "set": set_code, "block": "\n".join(lines), "label": label,
             "settled": settled, "candidates": [], "pages": [], "links": [], "next": nxt, "update": text}
 
@@ -1718,7 +2608,7 @@ def run(argv=None, net=None, today=None, updates=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     try:
         command, opts = parse_command(argv)
-        ctx = {"today": today_of(today), "index": load_card_list(),
+        ctx = {"today": today_of(today), "index": load_card_list(), "words": Words(opts.reply),
                "net": net if net is not None else make_net(opts.offline)}
         ctx["update"] = None if opts.offline else (lambda: update_text(updates, ctx["net"]))
         result = COMMANDS[command](opts, ctx)
@@ -1730,6 +2620,7 @@ def run(argv=None, net=None, today=None, updates=None):
         return 1, "", "Error: bounty.py stopped on an unexpected problem ({}: {}). No block was printed.".format(
             e.__class__.__name__, re.sub(r"\s+", " ", str(e)).strip())
     if opts.json:
+        result["reply"] = opts.reply  # the language of the sentences of the block and of "next"
         return 0, json.dumps(result, ensure_ascii=False, indent=1), ""
     return 0, result["block"], ""
 

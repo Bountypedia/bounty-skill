@@ -41,14 +41,16 @@ Each entry keeps its evidence as text: the sealed product name that was read, th
 - `JP` means Cardmarket's Japanese expansion. Sellers can file other Asian-language copies there; the files do not say how many.
 - `EN` with `medium` or `low` confidence rests on the absence of a label. The 16 release-event expansions are in that case.
 - Promo expansions (5244, 5262, 5267, 5303, 5510, 5511 and others) mix products of several languages and stay `unknown`. The tool shows their rows apart and never compares them.
-- Expansion 6976 (75 singles of OP18, no sealed product yet) and 6773 (OP19, sealed products only, 168 days before the English release) are not established.
+- Expansion 6976 (75 singles of OP18, no sealed product yet) is `unknown`. Expansion 6773 (OP19, sealed products only, 168 days before the English release) is `EN` with `low` confidence only.
 - Cardmarket adds expansions with every release. An id missing from the map is treated as `unknown` until the map is updated.
 
 ## How to update
 
+`<skill>` is the folder that holds `SKILL.md`. Call the tool by its full path, in quotes, from the folder you are in. Use python3; if that command does not exist (usual on Windows), use python or py -3. The first command names the new or changed expansions; the second prints a fresh proposal as JSON.
+
 ```
-python scripts/prices.py expansions --check     # names the new or changed expansions
-python scripts/prices.py expansions --derive    # prints a fresh proposal as JSON
+python3 "<skill>/scripts/prices.py" expansions --check
+python3 "<skill>/scripts/prices.py" expansions --derive
 ```
 
 Read the proposal by hand before it replaces the file, and set `checked` to the day of the review. Do not fill a language from memory.

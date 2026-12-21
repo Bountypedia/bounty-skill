@@ -1,18 +1,25 @@
 ---
 name: bounty-japan
 description: >-
-  Japanese-market prices and landed cost for Japanese-version One Piece Card
-  Game (OPTCG) cards. Reads Yuyu-tei, a large Japanese card shop: the retail
-  asking price and the shop buy price of each version of a card, in yen, EUR
-  and USD at the ECB rate of the day. Computes the landed cost of a card bought
-  in Japan line by line: price, proxy fee (Buyee, ZenMarket, Neokyo), shipping,
-  import duty and VAT for US, GB, FR, DE, ES, IT, MY, SG, AU and CA. Holds a
-  glossary for reading Japanese listings. Use when the user says "Japanese One
-  Piece cards", "buy from Japan", "Mercari Japan", "Yahoo Auctions Japan",
-  "Yuyu-tei", "is it cheaper in Japan", "landed cost", "proxy", "Buyee",
-  "JP vs EN", "import a card from Japan", or pastes a Japanese listing.
+  One Piece Card Game (OPTCG) cards in Japanese: prices in Japan and the
+  landed cost of a card bought there. Reads Yuyu-tei, a large Japanese card
+  shop: the retail asking price and the shop buy price of each version of a
+  card, in yen, EUR and USD at the ECB rate of the day. Computes the landed
+  cost of a card bought in Japan line by line: price, proxy fee (Buyee,
+  ZenMarket, Neokyo), shipping, import duty and VAT for US, GB, FR, DE, ES,
+  IT, MY, SG, AU and CA. Holds a glossary for reading Japanese listings. Use
+  when the user says "Japanese One Piece cards", "buy from Japan", "Mercari
+  Japan", "Yahoo Auctions Japan", "Yuyu-tei", "is it cheaper in Japan",
+  "landed cost", "proxy", "Buyee", "JP vs EN", "import a card from Japan", or
+  pastes a Japanese listing.
 license: MIT
-compatibility: Python 3.8+, network access to yuyu-tei.jp and www.ecb.europa.eu
+compatibility: >-
+  Python 3.8+, standard library only. Needs the bounty skill in the same
+  skills folder: it holds the card list (prices work without it, the list of
+  versions is skipped). Reads yuyu-tei.jp and www.ecb.europa.eu over HTTPS,
+  cached 20 hours: in a sandbox, allow these two hosts or use --offline. Set
+  BOUNTY_CACHE to a writable folder inside the workspace when the home folder
+  is read-only. BOUNTY_TIMEOUT sets the wait per request (default 10 s).
 ---
 
 # bounty-japan
@@ -23,16 +30,22 @@ The landed cost of a card bought in Japan, with every line and every assumption
 shown, so the user can see whether a Japanese price is still a good price at home.
 A glossary to read Mercari Japan and Yahoo Auctions listings. Unofficial project.
 
-## Commands
+## Running the tool
 
-Run `python scripts/japan.py <command>` from this skill folder (`python3` on
-other systems). Add `--json` for machine output, `--offline` to use cached pages
-only. Standard library only.
+`<skill>` stands for the folder that holds this SKILL.md. Call the script by its
+full path, `<skill>/scripts/japan.py`, with the real folder in place of `<skill>`
+and the whole path in quotes. Stay in the user's folder and do not change
+directory: the script finds its own data, and file arguments are read from the
+user's folder. Use python3; if that command does not exist (usual on Windows), use python or py -3.
+Write each command on one line.
+
+Add `--json` for machine output, `--offline` to use cached pages only. Standard
+library only.
 
 ### card: one card number, every version the shop lists
 
 ```
-python scripts/japan.py card OP05-119
+python3 "<skill>/scripts/japan.py" card OP05-119
 ```
 
 Real output, 2026-12-21 (shortened):
@@ -65,12 +78,15 @@ Not read: other pages that can hold versions of this number (from the Bountypedi
   and the SP of OP09-004 are both `シャンクス(パラレル)`. The rarity code is then
   what tells them apart, so the output spells it out: `SP (Special card)`,
   `P-SR (parallel of Super Rare)`. Read it out with the name.
+- A code from before 2022 (C-A2) stops with exit code 2 and names the next
+  step: the links tool of the bounty skill, then the last sales.
+  `python3 "<skill>/../bounty/scripts/links.py" card C-A2 --lang jp`
 
 ### set: the dearest cards of a set in Japan
 
 ```
-python scripts/japan.py set op18 --min-price 3000
-python scripts/japan.py set promo-100 --sort buy --limit 10
+python3 "<skill>/scripts/japan.py" set op18 --min-price 3000
+python3 "<skill>/scripts/japan.py" set promo-100 --sort buy --limit 10
 ```
 
 Columns: number, rarity, name on the shop page, ask (retail asking price),
@@ -80,7 +96,7 @@ stock, buy (shop buy price), ask in EUR. `--sort price|buy|code`,
 ### sets: the set pages the shop has
 
 ```
-python scripts/japan.py sets
+python3 "<skill>/scripts/japan.py" sets
 ```
 
 72 pages on 2026-12-21: `op01` to `op18`, `st01` to `st38`, `eb01` to `eb05`,
@@ -90,7 +106,7 @@ card, and `don`.
 ### landed: the cost of the card once it is in your hands
 
 ```
-python scripts/japan.py landed --price-jpy 19800 --to FR --proxy zenmarket --shipping-ref ems-500g
+python3 "<skill>/scripts/japan.py" landed --price-jpy 19800 --to FR --proxy zenmarket --shipping-ref ems-500g
 ```
 
 Real output, 2026-12-21 (shortened):
@@ -126,6 +142,8 @@ Every line can be replaced:
 | `--vat-pct`, `--vat-base goods\|cif` | VAT, GST or sales tax |
 | `--declared-jpy`, `--clearance-fee` | customs value, carrier or broker fee |
 
+`landed` reads the ECB rate for the conversion. With `--fx` it needs no network.
+
 When a rate could not be sourced, the table holds no figure and the tool prints
 `NO TOTAL` with the question to ask (exit code 2). On 2026-12-21 this is the
 case for the US duty rate and for Malaysia above 500 MYR. Ask the user, or look
@@ -140,15 +158,16 @@ than 30 days old.
 ### terms: read a Japanese listing
 
 ```
-python scripts/japan.py terms --find コミパラ
-python scripts/japan.py terms --group risk
+python3 "<skill>/scripts/japan.py" terms --find コミパラ
+python3 "<skill>/scripts/japan.py" terms --group risk
 ```
 
 141 terms in `references/japan-terms.json`: versions (パラレル parallel, コミパラ
 manga parallel, スペシャルカード SP, プロモ promo), conditions used by shops and
 marketplaces (美品, 傷あり, 目立った傷や汚れなし), sealed product (未開封), listing
 phrases (即購入可, 送料込み, 着払い, 専用), price words (買取, 万, 落札) and risk
-signs (オリカ, サーチ済み, 素人検品).
+signs (オリカ, サーチ済み, 素人検品). A Japanese word passed with `--find` arrives
+intact on every system.
 
 ## Method
 
@@ -172,7 +191,9 @@ signs (オリカ, サーチ済み, 素人検品).
    the shipping quote. Run `landed`. Read out the lines marked "assumption",
    "unverified" or "not included".
 6. **Margin.** Pass the landed cost per card to bounty-net for the selling
-   fees and the outbound shipping, and get the break-even resale price.
+   fees and the outbound shipping, and get the break-even resale price, in the
+   currency of the landed cost:
+   `python3 "<skill>/../bounty-net/scripts/costs.py" breakeven --buy-price 167.54 --venue cardmarket`
 
 How to present the answer:
 
@@ -224,6 +245,10 @@ Bountypedia gets (a Buyee coupon after the first purchase). `--no-referral` hide
 
 ## Hand over
 
+Each skill named here sits next to this one, in the same skills folder. Its
+tools are at `<skill>/../<skill name>/scripts/`. If that folder is missing, say
+that the skill is not installed.
+
 - bounty: which version is this card (parallel, manga parallel, promo origin),
   then Japanese-version prices in the West (Cardmarket Japanese expansions),
   the last sales and the cheapest listings as links, and English-version
@@ -243,11 +268,31 @@ Bountypedia gets (a Buyee coupon after the first purchase). `--no-referral` hide
   between requests, 20 hour cache, one retry at most, User-Agent
   `bounty-skill/0.1 (+https://bountypedia.com)`.
 - ECB euro reference rates: `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml`.
-- Cache folder: `~/.cache/bounty-skill/` (`BOUNTY_CACHE` changes it). Card index:
-  `BOUNTY_DATA_DIR`, else the copy that ships with the bounty skill
-  (`../bounty/data/cards-index.json`), else the cache folder.
-- Exit codes: 0 done, 1 nothing found or an error, 2 `landed` needs an input,
-  3 the host refused the request.
+- Hosts read, HTTPS only: `yuyu-tei.jp` and `www.ecb.europa.eu`. Each request
+  waits 10 seconds at most; `BOUNTY_TIMEOUT` changes it (seconds).
+- Cache folder: `BOUNTY_CACHE` if set, else `~/.cache/bounty-skill/`, else
+  `bounty-skill` in the system temporary folder. When none can be written the
+  tool runs without a cache and prints one note. Set `BOUNTY_CACHE` to a folder
+  inside the workspace when the home folder is read-only.
+- Card list: `BOUNTY_DATA_DIR`, else the copy that ships with the bounty skill
+  (`<skill>/../bounty/data/cards-index.json`), else the cache folder. Without
+  it the tool prints "Bountypedia card index not found" and still gives the
+  prices: say that the list of versions was skipped. Never open or search that
+  file yourself (1.9 MB): the tool reads it.
+- Exit codes:
+  - 0: done.
+  - 2: a refused input, in one line that starts with `STOP:` (a bad card
+    number, a bad flag, no command, a page that is not usable). Also `landed`
+    with `NO TOTAL`: ask the user the question it prints.
+  - 3: the shop refused the request (HTTP 403 or 429, a challenge page). The
+    tool stops, does not call the host again for one hour, and says "Wait at
+    least one hour, or use --offline to read the cached pages."
+  - 4: `--offline` and the page is not in the cache:
+    `STOP: Offline: no cached copy of <page>. Run once without --offline.`
+  - 5: the network or the sandbox blocks a host:
+    `STOP: The sandbox or the network blocks yuyu-tei.jp. Allow yuyu-tei.jp, www.ecb.europa.eu, or run with --offline.`
+    Give the user that line as `no data` with its reason, name the hosts to
+    allow, and go on with what is left. `landed` with `--fx` still works.
 - Limits: one shop is not the Japanese market. Prices are for undamaged raw
   cards. The page carries no price date, so the date shown is the time the page
   was read.

@@ -10,6 +10,8 @@
 
 **Nothing is bought, bid on, listed or sold without your yes.** The tools read, compute and draft; you act. No bots: no CAPTCHA solving, no queue jumping, one account, store limits respected. Follow the terms of each site you use.
 
+**Your data stays with you.** The tools send no personal data. They read public price files, and the main skill asks bountypedia.com once a day for the latest version number, with no identifier (`BOUNTY_UPDATE_CHECK=0` turns it off; see Updates in the README). A collection file you give the audit skill is read on your machine and is not uploaded by the pack.
+
 **You buy cards, not chances.** No box breaks, no razzes, no mystery boxes. The pack computes no pull rates and no pack odds.
 
 **Trademarks.** All product names, company names and marks named in this project belong to their owners and are used in plain text only, to say what the tools are for. Their use does not imply any affiliation or endorsement.

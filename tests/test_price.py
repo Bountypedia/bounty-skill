@@ -876,7 +876,9 @@ class TestSkillFile(unittest.TestCase):
         desc = front.split("description:")[1].split("\nlicense:")[0]
         desc = " ".join(desc.replace(">-", " ").split())
         self.assertLess(len(desc), 900)
-        self.assertTrue(desc.startswith("Use when"), desc[:40])
+        # the subject comes first (hosts cut long descriptions after a few words), then the triggers
+        self.assertTrue(desc.startswith("One Piece Card Game (OPTCG"), desc[:40])
+        self.assertIn("Use when", desc)
         self.assertIn("One Piece Card Game", desc)
         self.assertIn("OPTCG", desc)
         for phrase in ("how much is", "price of", "worth", "is this price fair", "TCGplayer vs Cardmarket",

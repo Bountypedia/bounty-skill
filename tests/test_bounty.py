@@ -856,7 +856,8 @@ class TestUsage(Base):
     def test_every_flag_of_card_says_it_carries_a_stated_fact(self):
         parser = B.card_parser()
         for action in parser._actions:
-            if not action.option_strings or action.dest in ("offline", "json", "help"):
+            # --reply is the language the user writes in, not a fact about the card
+            if not action.option_strings or action.dest in ("offline", "json", "help", "reply"):
                 continue
             self.assertIn("leave it out when nobody stated it", action.help, action.dest)
 
@@ -1293,6 +1294,333 @@ class TestReviewFixes(Base):
         self.assertEqual(len(err.strip().splitlines()), 1)
         self.assertIn("RuntimeError: boom", err)
         self.assertNotIn("Traceback", err)
+
+
+# --------------------------------------------------------------------------
+# --reply: the language of the fixed sentences of the block
+# --------------------------------------------------------------------------
+OTHER_REPLIES = ("fr", "es", "it")
+PLACEHOLDER = re.compile(r"\{(\w*)\}")
+
+# The words that stay as they are in every language: the labels of the block, the bracket words, the site
+# and market names, the price fields of Cardmarket. The names the price files and the card list give, the
+# words the user typed and the addresses are added per block (kept_phrases).
+KEPT_WORDS = ["THE BOUNTY", "1. THE CARD", "2. THE PRICE", "3. CHEAPEST", "LINKS", "NEXT", "UPDATE",
+              "[confirmed]", "[not settled]", "[ASSUMED:", "TCGplayer", "Cardmarket", "avg7", "avg30",
+              "--offline"]
+
+# Every block the existing tests print: each is checked in the four languages.
+REPLY_FIXTURES = [list(v) for v in TestEveryAmountHasASource.VARIANTS] + [
+    list(WORKED_FLAGS),
+    ["OP05-119", "--art", "alternate art", "--set", "OP-05", "--lang", "en", "--grade", "PSA 10", "--grader", "psa",
+     "--cert", "12345678"],
+    ["OP05-119", "--art", "alternate art", "--set", "OP-05", "--lang", "en", "--grade", "PSA 10", "--with-raw"],
+    ["OP05-119", "--grade", "PSA 10", "--with-raw"],
+    ["OP05-119", "--art", "aa"],
+    ["OP05-119", "--art", "golden pirate", "--set", "OP-05", "--lang", "en"],
+    ["OP09-004", "--set", "PRB-02", "--art", "manga", "--lang", "en"],
+    ["OP05-119", "--set", "OP-13", "--lang", "en"],
+    ["OP05-119", "--art", "alternate art", "--set", "OP-05", "--lang", "en", "--raw", "--condition", "near mint"],
+    ["OP05-119", "--art", "alternate art", "--set", "OP-05", "--lang", "en", "--said-by", "slab"],
+    ["OP05-119", "--art", "alternate art", "--set", "OP-05", "--lang", "en", "--said-by", "photo"],
+    ["OP05-119", "--art", "alternate art", "--set", "OP-05", "--lang", "en", "--country", "MY"],
+    ["OP05-119", "--art", "manga", "--set", "OP-05", "--lang", "en"],
+    ["OP09-004", "--lang", "jp", "--set", "PRB-02"],
+    ["OP09-004", "--lang", "jp"],
+    ["OP09-004", "--lang", "jp", "--set", "OP-09"],
+    ["OP05-119", "--lang", "jp", "--set", "OP-13", "--art", "manga"],
+    ["OP05-119", "--lang", "jp", "--page", "op05-119-p2"],
+    ["OP05-119", "--lang", "chinese", "--set", "OP-05", "--art", "alternate art"],
+    ["OP05-119", "--lang", "korean"],
+    ["C-A2", "--lang", "jp"],
+    ["C-A2", "--lang", "en"],
+    ["C-A2"],
+    ["OP09-004", "--set", "OP-09", "--art", "wanted poster"],
+    ["OP99-001"],
+    ["OP09-004", "--lang", "jp", "--set", "OP-09", "--art", "manga", "--grade", "PSA 10", "--sale", "16200",
+     "--sale", "15800", "--sale", "2026-11-02:17000", "--currency", "JPY"],
+    ["OP05-119", "--lang", "en", "--set", "OP-05", "--art", "alternate art", "--sale", "2026-12-10:100.01",
+     "--sale", "2026-12-09:100.02", "--sale", "2026-12-08:100.00", "--sale", "2026-12-07:100.03", "--currency", "USD"],
+    ["name", "shanks", "--set", "OP-09"],
+    ["name", "shanks"],
+    ["name", "zoro"],
+    ["name", "nobody here"],
+    ["sealed", "OP05", "--product", "booster box", "--lang", "en"],
+    ["sealed", "op-05", "--product", "case", "--lang", "en", "--country", "DE"],
+    ["sealed", "OP05", "--product", "box", "--lang", "jp"],
+    ["sealed", "OP05", "--product", "booster box"],
+    ["sealed", "OP05", "--product", "playmat", "--lang", "en"],
+]
+
+_NAMES = []
+
+
+def data_names():
+    """The names the price files and the card list give for the codes of the fixtures: they stay as they are."""
+    if _NAMES:
+        return list(_NAMES)
+    found = set()
+    net = P.Net(offline=True)
+    for code in ("OP05-119", "OP09-004"):
+        g = P.gather(net, code)
+        for r in g["tcg_rows"]:
+            found.update(x for x in (r.get("variant"), r.get("group"), r.get("sub_type"), B.variant_name(r)) if x)
+        for r in g["cm_rows"]:
+            found.update(x for x in (r.get("set"),) if x)
+    code, raw = P.run(["sealed", "OP05", "--offline", "--json"])
+    data = json.loads(raw)
+    for part in ("tcgplayer", "cardmarket"):
+        found.update(r["name"] for r in data[part]["rows"] if r.get("name"))
+    ix, problem = B.load_card_list()
+    for code in ("OP05-119", "OP09-004", "C-A2"):
+        card = B.resolve_card(ix, code, problem)
+        found.update(card["names"])
+        found.update(B.set_label(ix, v["set"]) for v in card["versions"])
+    for words in ("shanks", "zoro"):
+        for d in B.cardid.search_cards(ix, words, limit=20)["results"]:
+            found.update(x for x in (d.get("name"), B.set_label(ix, d["set"])) if x)
+    _NAMES.extend(sorted(found, key=len, reverse=True))
+    return list(_NAMES)
+
+
+def template_words(text):
+    """The words of a fixed sentence, its placeholders left out, in lower case."""
+    return set(w.lower() for w in re.findall(r"[^\W\d_]+", PLACEHOLDER.sub(" ", text)))
+
+
+# The words of the English sentences that are also words of a language of the site, or names that stay
+# (site names, hosts, --offline, the art words of the example "alternate art or manga"). Fixed here on
+# purpose: a sentence left in English in the table or in the block shows as a word outside this list.
+SHARED_WORDS = {
+    "fr": "a alternate art avg cache candidate candidates cardmarket code com date dates downloads ecb eu europa "
+          "grade manga offline op page pages photo promo s set sites slab tcgcsv tcgplayer version versions www",
+    "es": "a alternate art avg cardmarket com downloads ecb eu europa manga no offline op promo s set slab tcgcsv "
+          "tcgplayer www",
+    "it": "a alternate art avg cache candidate cardmarket com data date downloads ecb eu europa file i in link "
+          "manga offline op promo s set slab tcgcsv tcgplayer www",
+}
+
+
+def english_words():
+    words = set()
+    for texts in B.TEXT.values():
+        words |= template_words(texts["en"])
+    return words
+
+
+def english_only(lang):
+    """The words of the English sentences that a block in `lang` never holds."""
+    return english_words() - set(SHARED_WORDS[lang].split())
+
+
+def without_kept(text, argv):
+    """The block without what stays as it is: link lines and addresses, the kept words, the names of the
+    price files and the card list, the words the user typed."""
+    lines = []
+    for line in text.splitlines():
+        body = line[B.COL:] if line[:B.COL].strip() else line.strip()
+        if re.match(r"^.+: https?://\S+$", body):
+            continue  # a link: the site name of links.py and its address
+        lines.append(line)
+    text = re.sub(r"https?://\S+", " ", "\n".join(lines))
+    typed = [a for a in argv if not a.startswith("-")]
+    for phrase in KEPT_WORDS + data_names() + sorted(typed, key=len, reverse=True):
+        text = re.sub(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", " ", text, flags=re.I)
+    return text
+
+
+def numbers(text):
+    """Every number of the block (amounts, counts, dates, percents), addresses left out, sorted."""
+    text = re.sub(r"https?://\S+", " ", text)
+    return sorted(re.findall(r"(?<![^\W\d_]|[\d.,])\d(?:[\d,]*\d)?(?:\.\d+)?", text))
+
+
+class TestReplyTable(unittest.TestCase):
+    def test_every_key_has_the_four_languages(self):
+        self.assertEqual(B.REPLY_LANGS, ("en", "fr", "es", "it"))
+        for key, texts in B.TEXT.items():
+            self.assertEqual(sorted(texts), sorted(B.REPLY_LANGS), key)
+            for lang, text in texts.items():
+                self.assertTrue(isinstance(text, str) and text.strip(), (key, lang))
+
+    def test_the_same_placeholders_in_each_language(self):
+        for key, texts in B.TEXT.items():
+            want = sorted(PLACEHOLDER.findall(texts["en"]))
+            for lang in OTHER_REPLIES:
+                self.assertEqual(sorted(PLACEHOLDER.findall(texts[lang])), want, (key, lang))
+
+    def test_plain_punctuation_and_the_tone_of_the_site(self):
+        for key, texts in B.TEXT.items():
+            for lang, text in texts.items():
+                for mark in ("\u2014", "\u2013", "\u00ab", "\u00bb", "  {", "..."):
+                    self.assertNotIn(mark, text, (key, lang))
+            fr = " {} ".format(re.sub(r"[^\w']+", " ", texts["fr"].lower()))
+            for word in (" tu ", " ton ", " ta ", " tes ", " toi "):
+                self.assertNotIn(word, fr, (key, "French says vous"))
+            self.assertNotIn("usted", texts["es"].lower(), (key, "Spanish says tu"))
+            self.assertNotRegex(texts["it"], r"\b(?:Lei|Suo|Sua)\b", (key, "Italian says tu"))
+        self.assertIn("votre", B.TEXT["next_lang"]["fr"].lower())
+        self.assertIn("tu ", B.TEXT["next_lang"]["es"].lower())
+        self.assertIn("tua", B.TEXT["next_lang"]["it"])
+
+    def test_the_english_names_are_the_english_sentences_of_the_table(self):
+        for name, key in (("NO_NETWORK", "no_network"), ("GRADED_NO_DATA", "graded_no_data"),
+                          ("JP_NO_SET", "jp_no_set"), ("JP_NO_ART", "jp_no_art"), ("NO_CHEAPEST", "no_cheapest"),
+                          ("NEXT_BOTH", "next_both"), ("NEXT_SALES", "next_sales"), ("NEXT_DEAL", "next_deal"),
+                          ("WHY_ONE", "why_one"), ("WHY_SEALED", "why_sealed")):
+            self.assertEqual(getattr(B, name), B.TEXT[key]["en"], name)
+        self.assertEqual(B.WHY["slab"], B.TEXT["why_slab"]["en"])
+
+    def test_the_sentences_of_each_language_hold_no_english_word(self):
+        for lang in OTHER_REPLIES:
+            banned = english_only(lang)
+            for key, texts in B.TEXT.items():
+                self.assertEqual(sorted(template_words(texts[lang]) & banned), [], (key, lang))
+
+    def test_every_flag_of_prices_py_is_read_back(self):
+        samples = {"pct": "285", "amount": "5,900.00 EUR"}
+        en = B.Words("en")
+        for pattern, key in B.FLAG_PATTERNS:
+            text = B.TEXT[key]["en"].format(**samples)
+            self.assertRegex(text, pattern)
+            self.assertEqual(en.flag(text), text)
+            for lang in OTHER_REPLIES:
+                said = B.Words(lang).flag(text)
+                self.assertNotEqual(said, text, (key, lang))
+                for value in PLACEHOLDER.findall(B.TEXT[key]["en"]):
+                    self.assertIn(samples[value], said, (key, lang))
+        self.assertEqual(B.Words("fr").flag("a flag prices.py has not written yet"), "a flag prices.py has not written yet")
+
+
+class TestReply(Base):
+    def reply(self, argv, lang):
+        return self.block(*(list(argv) + ["--reply", lang]))
+
+    def test_english_is_the_default_and_the_english_blocks_do_not_change(self):
+        for argv in (WORKED_FLAGS, ("OP05-119",), ("sealed", "OP05"), ("name", "shanks")):
+            self.assertEqual(self.reply(argv, "en"), self.block(*argv))
+            self.assertEqual(self.reply(argv, "EN"), self.block(*argv))
+        self.assertEqual(self.block(*WORKED_FLAGS), worked_block())
+
+    def test_a_language_that_is_not_one_of_the_site_is_refused(self):
+        for value in ("de", "english", ""):
+            err = self.refused("OP05-119", "--reply", value)
+            self.assertIn("--reply", err)
+
+    def test_the_blocks_hold_no_english_sentence(self):
+        for lang in OTHER_REPLIES:
+            banned = english_only(lang)
+            for argv in REPLY_FIXTURES:
+                text = self.reply(argv, lang)
+                left = without_kept(text, argv)
+                found = sorted(set(w for w in re.findall(r"[^\W\d_]+", left.lower()) if w in banned))
+                self.assertEqual(found, [], "{} --reply {}:\n{}".format(" ".join(argv), lang, text))
+
+    def test_the_check_would_catch_an_english_sentence(self):
+        banned = english_only("fr")
+        left = without_kept("NEXT          Give the date of each sale.", [])
+        self.assertTrue(set(re.findall(r"[^\W\d_]+", left.lower())) & banned)
+
+    def test_amounts_dates_and_addresses_are_the_same_in_the_four_languages(self):
+        for argv in REPLY_FIXTURES:
+            english = self.block(*argv)
+            for lang in OTHER_REPLIES:
+                text = self.reply(argv, lang)
+                where = "{} --reply {}".format(" ".join(argv), lang)
+                self.assertEqual(numbers(text), numbers(english), where)
+                self.assertEqual(sorted(m.group(0) for m in AMOUNT_WITH_CURRENCY.finditer(text)),
+                                 sorted(m.group(0) for m in AMOUNT_WITH_CURRENCY.finditer(english)), where)
+                self.assertEqual(sorted(re.findall(r"\d{4}-\d{2}-\d{2}", text)),
+                                 sorted(re.findall(r"\d{4}-\d{2}-\d{2}", english)), where)
+                self.assertEqual(re.findall(r"https?://\S+", text), re.findall(r"https?://\S+", english), where)
+                # one line for one line, under the same labels
+                self.assertEqual([l[:B.COL] for l in text.splitlines()[:-1]],
+                                 [l[:B.COL] for l in english.splitlines()[:-1]], where)
+                self.assertEqual(text.splitlines()[0], english.splitlines()[0], where)
+                self.assertNotEqual(self.part(text, "NEXT"), self.part(english, "NEXT"), where)
+
+    def test_the_bracket_words_stay(self):
+        fr = self.reply(WORKED_FLAGS, "fr")
+        self.assertTrue(self.part(fr, "1. THE CARD")[0].endswith("   [confirmed]"))
+        es = self.reply(("OP05-119",), "es")
+        self.assertEqual(self.part(es, "1. THE CARD")[0], "OP05-119 Monkey.D.Luffy   [not settled]")
+        it = self.reply(("OP05-119", "--art", "alternate art", "--set", "OP-05", "--lang", "en"), "it")
+        self.assertIn("   [ASSUMED: " + B.TEXT["why_user"]["it"] + "]", it)
+
+    def test_the_french_worked_example(self):
+        text = self.reply(WORKED_FLAGS, "fr")
+        self.assertEqual(self.part(text, "1. THE CARD")[0],
+                         "OP05-119 Monkey.D.Luffy, alternate art, OP-05, en anglais, non gradée, état inconnu   "
+                         "[confirmed]")
+        self.assertEqual(self.part(text, "2. THE PRICE")[0],
+                         '140.54 USD   prix du marché TCGplayer = moyenne des ventes récentes, impression '
+                         '"Alternate Art" de OP05, données du 2026-12-20')
+        self.assertEqual(self.part(text, "3. CHEAPEST"),
+                         ["123.94 USD sur TCGplayer, un prix demandé, données du 2026-12-20",
+                          "12 % sous les 140.54 USD de la partie 2"])
+        self.assertEqual(self.part(text, "NEXT"), [B.TEXT["next_condition"]["fr"]])
+        self.assertEqual(self.part(text, "LINKS"), [line[B.COL:] for line in worked_links()])
+        self.assertTrue(text.splitlines()[-1].startswith("Liste des cartes : 2026-12-21. "))
+
+    def test_no_data_in_each_language(self):
+        os.environ["BOUNTY_CACHE"] = str(self.tmp / "empty")
+        (self.tmp / "empty").mkdir()
+        argv = ("OP05-119", "--art", "alternate art", "--set", "OP-05", "--lang", "en")
+        for lang in OTHER_REPLIES:
+            part2 = self.part(self.reply(argv, lang), "2. THE PRICE")
+            words = B.Words(lang)
+            self.assertEqual(part2, [
+                words("no_data", reason=words("host_not_cached", host="tcgcsv.com")),
+                words("no_data", reason=words("host_not_cached", host="downloads.s3.cardmarket.com")),
+                words("sales_not_checked")])
+
+    def test_no_network_in_each_language(self):
+        os.environ["BOUNTY_CACHE"] = str(self.tmp / "empty")
+        (self.tmp / "empty").mkdir()
+
+        def refused(*args, **kwargs):
+            raise urllib.error.URLError(OSError("[Errno 101] Network is unreachable"))
+
+        urllib.request.urlopen = refused
+        for lang in OTHER_REPLIES:
+            with mock.patch.object(P.time, "sleep"):
+                code, out, err = B.run(["OP05-119", "--art", "alternate art", "--set", "OP-05", "--lang", "en",
+                                        "--reply", lang], today=TODAY, updates=StubUpdates())
+            self.assertEqual(code, 0, err)
+            self.assertEqual(self.part(out, "2. THE PRICE"),
+                             [B.TEXT["no_network"][lang], B.TEXT["sales_not_checked"][lang]])
+
+    def test_the_update_line_stays_in_english(self):
+        stub = StubUpdates("version 2027.1.5 of the Bounty skills is out.")
+        code, out, err = B.run(["OP05-119", "--reply", "fr"], net=B.BountyNet(offline=True), today=TODAY,
+                               updates=stub)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.splitlines()[-2], "UPDATE        version 2027.1.5 of the Bounty skills is out.")
+
+    def test_json_carries_the_same_data_with_the_language_named(self):
+        for argv in (list(WORKED_FLAGS), ["OP05-119", "--art", "alternate art", "--set", "OP-05", "--lang", "en"],
+                     ["OP05-119"], ["name", "shanks", "--set", "OP-09"], ["name", "zoro"],
+                     ["sealed", "OP05", "--product", "booster box", "--lang", "en"], ["sealed", "OP05"]):
+            code, raw, err = self.run_tool(*(argv + ["--json"]))
+            self.assertEqual(code, 0, err)
+            english = json.loads(raw)
+            self.assertEqual(english["reply"], "en")
+            for lang in OTHER_REPLIES:
+                code, raw, err = self.run_tool(*(argv + ["--json", "--reply", lang]))
+                self.assertEqual(code, 0, err)
+                data = json.loads(raw)
+                self.assertEqual(data["reply"], lang)
+                self.assertEqual(sorted(data), sorted(english))
+                for key in ("tool", "command", "code", "set", "settled", "candidates", "pages", "links", "update"):
+                    self.assertEqual(data.get(key), english.get(key), (argv, lang, key))
+                if english["label"].startswith("ASSUMED: "):
+                    self.assertTrue(data["label"].startswith("ASSUMED: "))
+                    self.assertNotEqual(data["label"], english["label"])
+                else:
+                    self.assertEqual(data["label"], english["label"])
+                self.assertEqual(data["block"], self.reply(argv, lang))
+                self.assertIn("\nNEXT          " + data["next"] + "\n", data["block"])
+                self.assertNotEqual(data["next"], english["next"])
 
 
 # --------------------------------------------------------------------------

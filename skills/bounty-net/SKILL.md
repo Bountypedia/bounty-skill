@@ -1,8 +1,15 @@
 ---
 name: bounty-net
-description: Cost engine for One Piece Card Game (OPTCG) buying and selling. Computes what the seller keeps after marketplace fees (eBay US, eBay UK, TCGplayer, Cardmarket, Whatnot, Mercari Japan, SNKRDUNK, local cash sale), compares venues side by side, gives the break-even sale price, and adds shipping, proxy fees, import duty and VAT to a buy from Japan or any other country. Every fee line shows its rule, source and checked date. Use when the user asks "what do I keep", "after fees", "net profit", "where should I sell", "is this flip worth it", "break-even", "what should I list it for", "import duty", "customs", "VAT", "landed cost", or before saying that any deal, flip or arbitrage makes money. Unofficial, not affiliated with the publisher.
+description: >-
+  One Piece Card Game (OPTCG) costs of buying and selling. Computes what the seller keeps after marketplace fees (eBay US, eBay UK, TCGplayer, Cardmarket, Whatnot, Mercari Japan, SNKRDUNK, local cash sale), compares venues side by side, gives the break-even sale price, and adds shipping, proxy fees, import duty and VAT to a buy from Japan or any other country. Every fee line shows its rule, source and checked date. Use when the user asks "what do I keep", "after fees", "net profit", "where should I sell", "is this flip worth it", "break-even", "what should I list it for", "import duty", "customs", "VAT", "landed cost", or before saying that any deal, flip or arbitrage makes money. Unofficial, not affiliated with the publisher.
 license: MIT
-compatibility: Python 3.8+, standard library only. No network needed. Optional network access to www.ecb.europa.eu for exchange rates.
+compatibility: >-
+  Python 3.8+, standard library only. Works on its own; the bounty skill in the
+  same skills folder gives the prices it takes. Network only for a currency
+  conversion with no --fx: one file from www.ecb.europa.eu over HTTPS, cached
+  20 hours. In a sandbox, allow that host or give --fx. Set BOUNTY_CACHE to a
+  writable folder inside the workspace when the home folder is read-only.
+  BOUNTY_TIMEOUT sets the wait per request (default 10 s).
 ---
 
 # bounty-net
@@ -15,12 +22,13 @@ The ONE PIECE CARD GAME is a product of its publisher. This skill is unofficial.
 
 ## Commands
 
-Run from this skill folder with `python scripts/costs.py` (`python3` on macOS and Linux). Add `--json` to any command for machine output.
+`<skill>` stands for the folder that holds this SKILL.md. Call the script by its full path, `<skill>/scripts/costs.py`, with the real folder in place of `<skill>` and the whole path in quotes. Stay in the user's folder and do not change directory: the script finds its own data, and file arguments (`--fees PATH`) are read from the user's folder. Use python3; if that command does not exist (usual on Windows), use python or py -3.
+Write each command on one line. Add `--json` to any command for machine output.
 
 ### net: what you keep on one venue
 
 ```
-python scripts/costs.py net --price 1250 --venue ebay-us --shipping-cost 6 --buy-price 760
+python3 "<skill>/scripts/costs.py" net --price 1250 --venue ebay-us --shipping-cost 6 --buy-price 760
 ```
 
 ```
@@ -45,7 +53,7 @@ Venues: `ebay-us`, `ebay-uk`, `tcgplayer`, `cardmarket`, `whatnot`, `mercari-jp`
 ### compare: the same card on several venues
 
 ```
-python scripts/costs.py compare --price 1250 --venues ebay-us,tcgplayer,cardmarket,local --currency USD --buy-price 760
+python3 "<skill>/scripts/costs.py" compare --price 1250 --venues ebay-us,tcgplayer,cardmarket,local --currency USD --buy-price 760
 ```
 
 ```
@@ -63,7 +71,7 @@ One card is one version in one language. TCGplayer lists English One Piece cards
 ### breakeven: the price you need
 
 ```
-python scripts/costs.py breakeven --buy-price 760 --venue ebay-us --target-margin 0.2
+python3 "<skill>/scripts/costs.py" breakeven --buy-price 760 --venue ebay-us --target-margin 0.2
 ```
 
 ```
@@ -78,7 +86,7 @@ PRICE FOR THE TARGET (20%)                          1,051.76 USD
 ### landed: what a cross-border buy really costs
 
 ```
-python scripts/costs.py landed --price 20000 --currency JPY --from JP --to FR --shipping 3000 --proxy buyee --out-currency EUR
+python3 "<skill>/scripts/costs.py" landed --price 20000 --currency JPY --from JP --to FR --shipping 3000 --proxy buyee --out-currency EUR
 ```
 
 ```
@@ -97,7 +105,7 @@ LANDED COST (estimate)                                28,723 JPY
 Rates come from the flags `--duty-rate` and `--vat-rate`, or from the sourced table (27 EU countries, United Kingdom, United States, Australia, Canada). When the table has no sourced duty rate, the tool prints what is known, says `Give --duty-rate`, and exits with code 2:
 
 ```
-python scripts/costs.py landed --price 180 --currency EUR --from DE --to US --shipping 15
+python3 "<skill>/scripts/costs.py" landed --price 180 --currency EUR --from DE --to US --shipping 15
 MISSING: the landed cost cannot be given yet.
 - Customs duty for United States: unknown, ask the user. ... Give --duty-rate, a fraction such as 0.05 for 5%, or 0 if no duty applies.
 Each 1 point of duty adds about 1.95 EUR.
@@ -107,29 +115,35 @@ For Japan to the United States, two third-party guides quote 12.5% and 15%. The 
 
 When only the duty rate is missing and the VAT rate is known, the output also gives the VAT at a duty of 0 and the landed cost it leads to, as a floor. Relay it as "at least", not as the landed cost.
 
-Countries are two-letter ISO codes (`JP`, `US`, `GB`, `FR`, `MY`). The country names of the table are understood (`France`, `Japan`, `United Kingdom`). Any other name stops with exit code 1, and so does a three-letter code other than `USA` and `JPN`. A country that is not in the table (`MY`, `SG`) is accepted: the tool then asks for `--duty-rate` and `--vat-rate`.
+Countries are two-letter ISO codes (`JP`, `US`, `GB`, `FR`, `MY`). The country names of the table are understood (`France`, `Japan`, `United Kingdom`). Any other name stops with exit code 2 and one `STOP:` line, and so does a three-letter code other than `USA` and `JPN`. A country that is not in the table (`MY`, `SG`) is accepted: the tool then asks for `--duty-rate` and `--vat-rate`.
 
 Other flags: `--proxy buyee|zenmarket|neokyo`, `--bought-on marketplace|shop`, `--items N`, `--item-types N`, `--handling N` (carrier clearance fee), `--other N`, `--duty-base goods|goods-plus-shipping`, `--ignore-thresholds`, `--out-currency CUR`.
 
 ### tables and fx
 
 ```
-python scripts/costs.py tables            # every table, with source, checked date, status
-python scripts/costs.py tables --venue tcgplayer
-python scripts/costs.py fx --from JPY --to USD --amount 42000
+python3 "<skill>/scripts/costs.py" tables
+python3 "<skill>/scripts/costs.py" tables --venue tcgplayer
+python3 "<skill>/scripts/costs.py" fx --from JPY --to USD --amount 42000
 ```
 
-`tables` warns when a line is older than 30 days. All commands accept `--today YYYY-MM-DD` and `--fees PATH`.
+`tables` prints every table with its source, checked date and status, and warns when a line is older than 30 days. All commands accept `--today YYYY-MM-DD` and `--fees PATH`.
 
 ### Exchange rates and network
 
-No network is used unless a conversion is needed and no `--fx` is given. Then one file is read: the ECB daily reference rates (www.ecb.europa.eu), cached for 20 hours in `~/.cache/bounty-skill/` (env `BOUNTY_CACHE`). `--fx EUR/USD=1.07` supplies your own rate (1 EUR = 1.07 USD). `--offline` uses the cache only. ECB rates are reference rates: a bank, a card or a payment app converts at a worse rate.
+No network is used unless a conversion is needed and no `--fx` is given. Then one file is read over HTTPS: the ECB daily reference rates (www.ecb.europa.eu). Each request waits 10 seconds at most; `BOUNTY_TIMEOUT` changes it (seconds). `--fx EUR/USD=1.07` supplies your own rate (1 EUR = 1.07 USD), and `--offline` uses the cache only: both work with `compare`, `landed` and `fx`. ECB rates are reference rates: a bank, a card or a payment app converts at a worse rate.
+
+The file is cached for 20 hours in `BOUNTY_CACHE` if set, else `~/.cache/bounty-skill/`, else `bounty-skill` in the system temporary folder. When none can be written the tool runs without a cache and prints one note. Set `BOUNTY_CACHE` to a folder inside the workspace when the home folder is read-only.
 
 ### Exit codes
 
 - `0`: computed.
-- `2`: a number is missing. The message says which flag to give. Ask the user, then run again. A flag that is absent or badly written also exits with 2: the message then starts with `usage:`.
-- `1`: stopped (wrong input, or the network answered 403, 429 or a challenge page). Do not work around it.
+- `2`: a refused input or a missing number. Most stops are one line that starts with `STOP:` and names the flag to give, for example `STOP: the following arguments are required: --price. Run 'python costs.py net --help' to see the flags.` `landed` prints what it knows, then `MISSING:` and `Give --duty-rate` (or `--vat-rate`). Ask the user, then run again.
+- `3`: the site refused (HTTP 403, 429 or a challenge page). Do not work around it.
+- `4`: `--offline` and the rate file is not in the cache. Run once without `--offline`, or give `--fx`.
+- `5`: the network or the sandbox blocks the host: `STOP: The sandbox or the network blocks www.ecb.europa.eu. Allow www.ecb.europa.eu, or run with --offline, or give --fx.` Give the user that line as `no data` with its reason and name the host to allow. A rate the user gives goes in `--fx` and is printed as "user-supplied rate".
+
+`compare` prints the venues it could compute and exits 4 or 5 when the rate file could not be had.
 
 ## Method
 
@@ -142,7 +156,7 @@ No network is used unless a conversion is needed and no `--fx` is given. Then on
 5. Always give the break-even price next to any profit figure.
 6. For a flip or an arbitrage, chain the commands: `landed` gives the full cost of the buy, then `net --buy-price <landed cost>` on the venue where the card will be sold. Use `--out-currency` so that both are in the same currency.
 7. Present the answer in this order: the card version, then the numbers with market, kind of number, currency and date, then the verdict with its assumptions and what is not included.
-8. Word the verdict as an estimate. "At 1,250 USD on eBay US you keep about 1,078 USD, an estimated profit of 318 USD. Break-even is 883 USD. This assumes no buyer sales tax and a fee table checked on 2026-12-21 from a third-party source."
+8. Word the verdict as an estimate, with the amounts as printed. "At a sale price of 1,250.00 USD (user-supplied) on eBay US you keep 1,077.97 USD, an estimated profit of 317.97 USD. Break-even is 883.46 USD. This assumes no buyer sales tax and a fee table checked on 2026-12-21 from a third-party source."
 
 ## What the numbers mean
 
@@ -170,6 +184,8 @@ No network is used unless a conversion is needed and no `--fx` is given. Then on
 Fees change several times a year. `references/fees.json` is plain JSON: for each line change the number, the rule text, the source URL and the `checked` date. A line older than 30 days triggers a warning in every command that uses it. A user with a special rate (store, Pro, tier) can pass `--fee-rate`, or keep a personal copy and point to it with `--fees PATH` or the env variable `BOUNTY_FEES`.
 
 ## Handing over to the other bounty skills
+
+Each skill named here sits next to this one, in the same skills folder. Its tools are at `<skill>/../<skill name>/scripts/`. If that folder is missing, say that the skill is not installed.
 
 - bounty: before any number, when the exact version is not known. It gives the real price per market: feed it into `--price` and `--price-at`. It also calls this skill for the cost part of a deal check.
 - bounty-japan: gives yen prices and proxy choices. Feed them into `landed --from JP`.
