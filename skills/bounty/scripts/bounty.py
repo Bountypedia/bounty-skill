@@ -908,6 +908,13 @@ LANG_KEYS = {"en": "lang_en", "jp": "lang_jp", "chinese": "lang_chinese", "korea
              "simplified chinese": "lang_simplified_chinese", "traditional chinese": "lang_traditional_chinese"}
 
 
+def site_url(url, lang):
+    """A Bountypedia page in the reply language: the site has the same page in en, fr, es and it."""
+    if lang in ("fr", "es", "it") and url.startswith("https://bountypedia.com/en/"):
+        return "https://bountypedia.com/{}/".format(lang) + url[len("https://bountypedia.com/en/"):]
+    return url
+
+
 class Words(object):
     """The fixed sentences of the block in one reply language: words("next_lang"), words("no_data", reason=...)."""
 
@@ -1982,7 +1989,7 @@ class CardBlock(object):
         if self.ix is None:
             return []
         if self.label == "confirmed":
-            return [self.t("page_line", url=self.page["url"])]
+            return [self.t("page_line", url=site_url(self.page["url"], self.t.lang))]
         versions = self.card["versions"]
         if not versions:
             return []
@@ -1994,7 +2001,7 @@ class CardBlock(object):
         out = []
         for k in keys:
             out.append(self.t("pages_to_compare", set=set_label(self.ix, k)))
-            out.extend(v["url"] for v in by_set[k])
+            out.extend(site_url(v["url"], self.t.lang) for v in by_set[k])
         return out
 
     def part_one(self):
@@ -2344,7 +2351,7 @@ class CardBlock(object):
         if text:
             lines += section("UPDATE", [text])
         lines.append(self.t("footer", date=card_list_date(self.ix, self.t)))
-        pages = ([self.page["url"]] if self.label == "confirmed" else
+        pages = ([site_url(self.page["url"], self.t.lang)] if self.label == "confirmed" else
                  [line for line in self.page_lines() if line.startswith("http")])
         return {
             "tool": TOOL, "command": "card", "code": self.card["code"], "block": "\n".join(lines),

@@ -1,0 +1,25 @@
+name: Something does not run
+description: A tool stops, an install route fails, or an agent cannot find the skill.
+labels: ["bug"]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Your AI, its version, and how you installed the pack
+      placeholder: Codex CLI 0.180, npx skills
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and Python
+      placeholder: Windows 11, Python 3.12
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: The command and what it printed
+      render: text
+    validations:
+      required: true

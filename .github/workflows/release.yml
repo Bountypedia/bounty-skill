@@ -1,0 +1,27 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  archives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Offline tests
+        run: python -B -m unittest discover -s tests
+      - name: One archive per skill
+        run: python -B tools/build_zips.py --out dist
+      - name: Release with the nine archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag --title "$GITHUB_REF_NAME"
+          --notes "One archive per skill, for the Claude, Gemini and ChatGPT apps: upload bounty.zip first. What changed: CHANGELOG.md."

@@ -2,6 +2,13 @@
 
 Dates are the dates of the data and of the checks. The newest entry is first.
 
+## 2026-12-22, preview
+
+- README: banner, a real reply as a picture (English and French), the results of the fresh-agent tests, translations in French, Spanish and Italian.
+- `bounty.py --reply fr|es|it`: the Bountypedia page is now given in the language of the reply.
+- Tests on every push, on Windows, macOS and Linux, from Python 3.8 (`.github/workflows/tests.yml`); a release builds the nine archives for the chat apps (`.github/workflows/release.yml`).
+- CONTRIBUTING.md, SECURITY.md, issue forms for a wrong card, a wrong price or a dead link.
+
 ## 2026-12-21, version 2, local prototype (not published)
 
 - **One command.** `skills/bounty/scripts/bounty.py` prints the whole reply block of the main skill: the card, the price, the cheapest listing, the links and the next question. The agent turns the user's words into flags (a flag only for a stated fact) and shows the block as it is printed. `bounty.py card`, `bounty.py name` and `bounty.py sealed` cover a code, a name and a sealed product. Sales the user brings back go in with `--sale` and `--currency`.

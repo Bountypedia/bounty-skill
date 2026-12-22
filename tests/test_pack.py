@@ -497,7 +497,7 @@ class Readme(unittest.TestCase):
         self.assertIn(PYTHON_SENTENCE, plain(need))
 
     def test_the_status_line(self):
-        self.assertIn("**Status: local prototype of 21 December 2026. Not published.**", self.text)
+        self.assertRegex(self.text, r"\*\*Status: preview of \d{1,2} [A-Z][a-z]+ \d{4}\.\*\*")
 
     def test_the_number_of_tests_is_the_real_one(self):
         stated = re.search(r"with ([\d,]+) offline tests", self.text)

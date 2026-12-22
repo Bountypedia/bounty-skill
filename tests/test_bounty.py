@@ -1278,7 +1278,7 @@ class TestReviewFixes(Base):
         os.environ.pop("BOUNTY_UPDATE_CHECK", None)
         module = B.load_updates()
         self.assertIsNotNone(module)
-        with mock.patch.object(module, "request_latest", return_value="2026.12.21"):
+        with mock.patch.object(module, "request_latest", return_value="2026.12.22"):
             code, out, err = B.run(["OP05-119"], net=B.BountyNet(offline=True), today=TODAY, updates=module)
         self.assertEqual(code, 0, err)
         state = self.tmp / "price" / module.STATE_FILE
@@ -1502,6 +1502,17 @@ class TestReply(Base):
             self.assertEqual(self.reply(argv, "EN"), self.block(*argv))
         self.assertEqual(self.block(*WORKED_FLAGS), worked_block())
 
+    def test_the_bountypedia_page_follows_the_reply_language(self):
+        english = self.block(*WORKED_FLAGS)
+        self.assertIn("https://bountypedia.com/en/one-piece/", english)
+        for lang in OTHER_REPLIES:
+            text = self.reply(WORKED_FLAGS, lang)
+            self.assertIn("https://bountypedia.com/%s/one-piece/" % lang, text)
+            self.assertNotIn("https://bountypedia.com/en/", text)
+        bare = self.reply(("OP05-119",), "fr")
+        self.assertNotIn("https://bountypedia.com/en/", bare)
+        self.assertIn("https://bountypedia.com/fr/one-piece/", bare)
+
     def test_a_language_that_is_not_one_of_the_site_is_refused(self):
         for value in ("de", "english", ""):
             err = self.refused("OP05-119", "--reply", value)
@@ -1532,7 +1543,10 @@ class TestReply(Base):
                                  sorted(m.group(0) for m in AMOUNT_WITH_CURRENCY.finditer(english)), where)
                 self.assertEqual(sorted(re.findall(r"\d{4}-\d{2}-\d{2}", text)),
                                  sorted(re.findall(r"\d{4}-\d{2}-\d{2}", english)), where)
-                self.assertEqual(re.findall(r"https?://\S+", text), re.findall(r"https?://\S+", english), where)
+                # the same addresses, a Bountypedia page in the language of the reply (the site has the four)
+                same = [u.replace("https://bountypedia.com/en/", "https://bountypedia.com/%s/" % lang)
+                        for u in re.findall(r"https?://\S+", english)]
+                self.assertEqual(re.findall(r"https?://\S+", text), same, where)
                 # one line for one line, under the same labels
                 self.assertEqual([l[:B.COL] for l in text.splitlines()[:-1]],
                                  [l[:B.COL] for l in english.splitlines()[:-1]], where)
@@ -1611,8 +1625,12 @@ class TestReply(Base):
                 data = json.loads(raw)
                 self.assertEqual(data["reply"], lang)
                 self.assertEqual(sorted(data), sorted(english))
-                for key in ("tool", "command", "code", "set", "settled", "candidates", "pages", "links", "update"):
+                for key in ("tool", "command", "code", "set", "settled", "candidates", "links", "update"):
                     self.assertEqual(data.get(key), english.get(key), (argv, lang, key))
+                # the pages are the same pages, in the language of the reply
+                self.assertEqual(data.get("pages"), [u.replace("https://bountypedia.com/en/", "https://bountypedia.com/%s/" % lang)
+                                                     for u in (english.get("pages") or [])] if english.get("pages") is not None else None,
+                                 (argv, lang, "pages"))
                 if english["label"].startswith("ASSUMED: "):
                     self.assertTrue(data["label"].startswith("ASSUMED: "))
                     self.assertNotEqual(data["label"], english["label"])

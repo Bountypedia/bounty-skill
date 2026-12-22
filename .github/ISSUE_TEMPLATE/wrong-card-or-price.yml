@@ -1,0 +1,34 @@
+name: Wrong card, wrong price or dead link
+description: The skill named the wrong version, printed a number that is not the source's, or gave a link that fails.
+labels: ["accuracy"]
+body:
+  - type: markdown
+    attributes:
+      value: Accuracy reports come first. Paste what the skill printed as it is; never paste a password, an address or an order number.
+  - type: input
+    id: request
+    attributes:
+      label: What you asked
+      placeholder: bounty OP05-119 alternate art, English, raw
+    validations:
+      required: true
+  - type: textarea
+    id: printed
+    attributes:
+      label: What the skill printed
+      description: The whole block, as it is.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and where you saw it
+      description: The page or the sale that shows the right card or number, with its date.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Your AI and how you installed the pack
+      placeholder: Claude Code, plugin

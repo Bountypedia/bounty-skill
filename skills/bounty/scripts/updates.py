@@ -33,7 +33,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
-PACK_VERSION = "2026.12.21"
+PACK_VERSION = "2026.12.22"
 URL = "https://bountypedia.com/skill/version.json"
 USER_AGENT = "bounty-skill/{} (+https://bountypedia.com)".format(PACK_VERSION)
 TIMEOUT = 3  # seconds

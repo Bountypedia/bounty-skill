@@ -1,16 +1,34 @@
+<p align="center">
+  <img src="assets/banner.png" alt="The Bounty skills: a terminal answers bounty OP05-119 with the exact card, its TCGplayer and Cardmarket prices with their dates, and the cheapest listing." width="100%">
+</p>
+
+<p align="center">
+  <b>Know what a One Piece card is worth before you pay for it.</b><br>
+  Nine Agent Skills that find the exact card, what it really sells for and the cheapest listing, in the AI you already use.
+</p>
+
+<p align="center">
+  <img alt="Python 3.8 or newer" src="https://img.shields.io/badge/python-3.8%2B-43E6B5?labelColor=16191F">
+  <img alt="Standard library only" src="https://img.shields.io/badge/dependencies-none-43E6B5?labelColor=16191F">
+  <img alt="No API key" src="https://img.shields.io/badge/API%20key-none-43E6B5?labelColor=16191F">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-43E6B5?labelColor=16191F">
+</p>
+
+<p align="center">
+  English · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a>
+</p>
+
 # The Bounty skills
 
-Nine Agent Skills for the One Piece Card Game (OPTCG), for any AI that reads skills: Claude Code, Codex, GitHub Copilot, Gemini CLI, Antigravity, Cursor, OpenCode, Goose, Amp and others, and the Claude, Gemini and ChatGPT apps.
+One card number can carry many different cards. In the price files of 20 and 21 December 2026, OP05-119 had 31 rows: 10 printings on TCGplayer, with market prices from 19.66 USD to 13,000.00 USD, and 21 on Cardmarket, with trend prices from 2.31 EUR to 12,008.32 EUR. Most tools print one price for the number. This one first asks which card you are holding, then gives every number with its market, its kind and its date.
 
-The main skill, `bounty`, does three things: it finds the exact card you are looking at, it finds what that card really sells for, and it finds the cheapest listing. The eight others count what comes before you pay or sell: the cost from Japan, the fees, the grade, the risk, a sealed product, where and how to sell, a promo card and a whole collection. Nothing is bought or sold without your yes.
+It works in Claude Code, Codex, GitHub Copilot, Gemini CLI, Antigravity, Cursor, OpenCode, Goose, Amp and the other agents that read skills, and in the Claude, Gemini and ChatGPT apps. Free, MIT, no signup, no API key. Built on the [Bountypedia](https://bountypedia.com) card index: 13,822 cards, from the 1999 Carddass sets to the newest boosters. Unofficial, for the ONE PIECE CARD GAME.
 
-Free, MIT, no signup, no API key. Built on the [Bountypedia](https://bountypedia.com) card index: 13,822 cards, from the 1999 Carddass sets to the newest boosters. Unofficial, for the ONE PIECE CARD GAME.
-
-One card number can carry many different cards. In the price files of 20 and 21 December 2026, OP05-119 had 31 rows: 10 printings on TCGplayer, with market prices from 19.66 USD to 13,000.00 USD, and 21 on Cardmarket, with trend prices from 2.31 EUR to 12,008.32 EUR. Most tools print one price for the number. This one first asks which card you are holding.
+The main skill, `bounty`, does three things: it finds the exact card, what that card really sells for, and the cheapest listing. The eight others count what comes before you pay or sell: the cost from Japan, the fees, the grade, the risk, a sealed product, where and how to sell, a promo card and a whole collection. Nothing is bought or sold without your yes.
 
 There are no box breaks, no razzes, no mystery boxes and no "best pack to open" lists in this pack.
 
-> **Status: local prototype of 21 December 2026. Not published.** Nine skills. The one command of the main skill (`bounty.py`) and its update check (`updates.py`) run on top of seven tools, with 970 offline tests. The repository name below is a placeholder: the install commands work only once the repository is public. Every figure and every command in this file must be checked again on the day of publication.
+> **Status: preview of 22 December 2026.** Nine skills. The one command of the main skill (`bounty.py`) and its update check (`updates.py`) run on top of seven tools, with 971 offline tests. The install commands below follow each vendor's documentation of December 2026: if one has changed, open an issue.
 
 ## Three things, one request
 
@@ -19,6 +37,10 @@ Ask your AI:
 ```
 bounty OP05-119 alternate art, English, raw
 ```
+
+<p align="center"><img src="assets/demo-en.png" alt="The reply of the skill: the card OP05-119 confirmed on its Bountypedia page, 140.54 USD on TCGplayer and 155.89 EUR on Cardmarket with their dates, the cheapest listing at 123.94 USD, the links to the last sales, and the next step." width="100%"></p>
+
+Ask in French, Spanish or Italian and the sentences of the reply come in your language, with the Bountypedia page in that language too: [the same card, asked in French](assets/demo-fr.png).
 
 With a bare code, `bounty OP05-119`, it first shows the versions and asks which one is yours. Where the agent offers slash commands for skills (Claude Code, Copilot, Antigravity, Cursor), `/bounty OP05-119` works too. Installed as a Claude Code plugin, the name carries the plugin: `/bounty-skill:bounty OP05-119`.
 
@@ -81,6 +103,18 @@ Install the nine together. The card list and `bounty.py` ship inside `bounty`, a
    The 123.94 USD is an asking price for one copy: the condition decides. The two Manga printings of OP05-119 have no recent sales on TCGplayer, only asking prices of 5,000.00 USD and 8,500.00 USD, and the tool says so. The Cardmarket files carry no art names: the tool pairs the English rows with TCGplayer by rank and says so, and it never picks one Japanese row by its rank. With fewer than three recent sales it answers "thin market, no price".
 3. **Before you pay.** `bounty-japan` on a card listed at 230,000 yen, shipped to France by EMS through a proxy (a Japanese company that buys for you and ships abroad): card 1,330.48 EUR, proxy fee 2.89 EUR, shipping 18.22 EUR, duty 36.41 EUR, VAT 277.02 EUR. Total at your door: 1,665.02 EUR, 25.1% above the card price. Asked for Malaysia, it gives no total: the import duty rate and the sales tax rate for trading cards were not found in a source it trusts, so it asks for both.
 4. **Before you sell.** `bounty-net` on a card bought at $760 and sold at $1,250 on eBay US: fees $166.03, shipping $6, you keep $1,077.97, profit $317.97. Break-even at $883.46.
+
+## What we measured
+
+A skill is only as good as what an agent does with it. So we test it the way it is used: fresh agents, which have never seen the pack, each receive one real request, read the skill, run the tools and answer in two turns. Then two graders run every command again and compare each reply with the tool output, line by line.
+
+| Test | Date | Requests | Passed every rule | What changed after |
+| --- | --- | --- | --- | --- |
+| Round 3 | 2026-12-21 | 14 | 1 | Every amount, page and address was right, but the shape of the reply changed from one agent to the next in nine places. The reply moved into one command, `bounty.py`, which prints it whole. |
+| Round 4 | 2026-12-21 | 16 | 11 | Five failures: a name with no code (the agent dropped the art and the language), a second push answered without running the command again, a deal check rebuilt by hand in the second turn. The skill texts were fixed; round 5 checks them. |
+| Round 4, the four methods | 2026-12-21 | 4 | 0 | Three replies right but shaped their own way, one wrong block for a promo card. The four texts were rewritten. |
+
+The requests include a bare code, a slab bought off platform with PayPal friends and family, a Japanese listing from before 2022, a card in Chinese, a sandbox with no network, and a user who asks for "just one number". The rule the skill never bends: no number that no source and no sale backs.
 
 ## Install
 
@@ -168,7 +202,7 @@ Prices are read fresh from the sources every day, whatever version of the pack y
 **The update check.** `bounty.py` asks once a day whether a newer version of the pack exists. Exactly:
 
 - One HTTPS GET to `https://bountypedia.com/skill/version.json`, at most once per day (UTC day). Timeout 3 seconds, no retry, a redirect followed only to HTTPS on the same host, at most 2,048 bytes read.
-- The only header the tool sets is `User-Agent: bounty-skill/2026.12.21 (+https://bountypedia.com)`. No query string, no identifier, no card, no cookie.
+- The only header the tool sets is `User-Agent: bounty-skill/2026.12.22 (+https://bountypedia.com)`. No query string, no identifier, no card, no cookie.
 - It reads only the `version` field of the answer, and only when it is digits and dots. Every other byte is thrown away.
 - The day of the last check is kept in `update-check.json`, in the `price` folder of the cache. When that file cannot be written, nothing is sent.
 - When a newer version exists, the block of `bounty.py` ends with one `UPDATE` line in fixed words, at most once a day.
@@ -220,7 +254,11 @@ From the root of the pack:
 python3 -B -m unittest discover -s tests -v
 ```
 
-The tests run offline, on small samples cut from real responses.
+The tests run offline, on small samples cut from real responses. Every new rule comes with the test that would fail without it.
+
+## Contributing
+
+A wrong card, a wrong price or a dead link is the most useful report: open an issue with the command, what it printed and what you expected. Code changes keep the rules of [CONTRIBUTING.md](CONTRIBUTING.md): standard library only, Python 3.8, no network in the tests, and every number with its market, its kind and its date.
 
 ## Credits
 
