@@ -1218,7 +1218,7 @@ class TestNamedFolderAndSharedTemp(unittest.TestCase):
 
 class TestNoHomeFolder(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="bounty-prices-home-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="bounty-prices-home-")).resolve()  # the tools resolve their path (macOS /private/var, Windows short names)
         self._home = P.Path.home
         self._fallback = P.fallback_cache_root
         self._file = P.__file__

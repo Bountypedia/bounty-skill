@@ -1100,7 +1100,7 @@ class HomeFolder(unittest.TestCase):
 
     def setUp(self):
         self._saved = os.environ.pop("BOUNTY_DATA_DIR", None)
-        self.folder = Path(tempfile.mkdtemp(prefix="bounty-links-home-"))
+        self.folder = Path(tempfile.mkdtemp(prefix="bounty-links-home-")).resolve()  # the tools resolve their path (macOS /private/var, Windows short names)
         self.script = self.folder / "skill" / "bounty" / "scripts" / "links.py"
         self.script.parent.mkdir(parents=True)
         self.home = self.folder / "home"
